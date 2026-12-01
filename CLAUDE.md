@@ -42,9 +42,18 @@ Nuxt 4 auto-registers both layers in `layers/`; the root `app/` only wires them 
   - Visuals: `useNetworkScene` (three.js: instanced neurons, additive line connections coloured by weight and flashing on weight deltas, particle stream hopping along strong connections, layer rings, bloom, orbit/fly-through camera) wrapped by `NetworkScene.vue`. `setFocus(SceneFocus)` dims everything but some layers, one neuron with its incoming connections, or gold-highlighted connections, can run the particle stream backwards, and turns the camera towards it. `projectFocus()` drives the `spotlight` prop's CSS blur mask; `MetricChart.vue` and `WeightHeatmap.vue` are canvas 2D.
 - **Root `app/`**: `workers/snakeTraining.worker.ts` is the only place the layers meet (`useTrainingWorker(self, cfg => useSnakeEnvironment(cfg))`). `composables/useSnakeTraining.ts` creates that worker via `new Worker(new URL(...), { type: 'module' })`. `pages/index.vue` is the dashboard (3D stage, speed/train/demo controls, replay scrubber, charts, network builder that calls `reset()` with new hidden layers). `pages/learn.vue` replays the best run with the board and a `centered` NetworkScene side by side, plus per-move panels (sensors, one neuron's bias + Σ w·x, Q-values) and short lessons. `components/MoveTour.vue` is the fullscreen guided tour (chapters built from `useMoveExplanation`, each with a `SceneFocus` and an animated card; ←/→, Esc, Space for autoplay).
 
+## The course (`/course`)
+
+- `app/course/syllabus.ts`: the outline (3 parts, 10 lessons), learning objectives and the quiz questions. `app/course/code.ts`: every code snippet the course shows, as `?raw` imports cut by `from`/`to` line markers (a marker starting with `^` matches a line start). **`tests/course.test.ts` fails if a marker no longer exists**, so when you rename or rewrite a line a lesson points at, update the marker in `code.ts`.
+- `app/pages/course/index.vue` (overview) and `app/pages/course/[slug].vue` (lesson player: syllabus sidebar, header, the lesson body loaded from `components/course/lesson/<Name>.vue`, quiz, navigation).
+- Building blocks in `app/components/course/`: `Tex` (KaTeX), `Code` (snippet with line numbers and highlighted lines), `Section` (Theory / In the code / In the replay / Try it), `Replay` (best game + focused 3D network, shared selected move), `Quiz`, `Plot` (SVG function plot), and the labs in `lab/`.
+- `useCourseReplay` (shared selected move + `useMoveExplanation` + quick training) and `useCourseProgress` (finished lessons in localStorage).
+- Lessons use full notation. Write formulas with `String.raw` in `<script>`; inside template expressions, a LaTeX command in a plain string needs `\\` (`'\\rightarrow'`), otherwise `\r` becomes a carriage return. Numbers quoted in lesson text (e.g. spiral accuracies) were measured. Re-measure before changing them.
+- Lab layouts use `minmax(0, 1fr)` grid columns, so sliders don't widen the page on phones.
+
 ## Gotchas
 
 - Tests need `.nuxt/` to exist (vitest reads the generated tsconfig). Run `npx nuxt prepare` if tests fail with `Tsconfig not found`.
-- `tests/dqn.test.ts` has an integration test that trains snake for 150 episodes (~10 s), and `tests/network.test.ts` trains on the spiral dataset in `tests/fixtures/` (~2 s). Both are seeded, so they're deterministic.
+- `tests/dqn.test.ts` has an integration test that trains snake for 150 episodes (~10 s), and `tests/network.test.ts` trains on the spiral dataset in `layers/neural/data/` (~2 s). Both are seeded, so they're deterministic.
 - Vitest hides `console.log` output from passing tests; write to a file if you need numbers from an experiment.
 - Headless Chromium renders the 3D scene with SwiftShader; for screenshots launch with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.

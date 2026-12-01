@@ -2,6 +2,7 @@
 
 A snake game and a neural network, written from scratch, that learns to play it through reinforcement learning (Deep Q-learning). An animated 3D dashboard shows it training live.
 
+- **Course** (`/course`): *Neural networks from scratch, explained with a snake*. Ten lessons, from the neuron to deep Q-learning, in full mathematical notation. Every lesson pairs the theory with the real code from this repo, the real numbers from the snake's best game in 3D, an interactive lab, and a quiz. Progress is saved in your browser.
 - **Training dashboard** (`/`): signals stream through the layers in 3D, connections flash when their weights update, and a replay timeline lets you scrub through how the network changed. It also has live charts, weight heatmaps, the agent's current game and a network builder.
 - **Learn** (`/learn`): replays the best game move by move, with the board (and what its sensors see) next to the network that played it. It shows one neuron's arithmetic, the Q-values it compared, and how it learned. **"Explain this move step by step"** opens a guided tour that follows one move through the network chapter by chapter: what it sees, how neurons add up, its answer, the reward, the error, backpropagation and the weight changes. The part being explained stays sharp and the rest is blurred.
 - **Play yourself** (`/play`): the same game with the same rules. Tick "Show sensors" to see what the AI sees.
@@ -50,7 +51,7 @@ Every concept is a small composable in its own file, with comments explaining ea
 
 The rest is infrastructure: running training in a Web Worker (`useTrainingWorker`, `useTraining`), the replay player (`useRunReplay`) and the 3D scene (`useNetworkScene`).
 
-Two small examples to start with, both in `tests/network.test.ts`: a network learning **XOR**, and one classifying the **spiral dataset** (`tests/fixtures/`) with softmax, cross-entropy and accuracy.
+Two small examples to start with, both in `tests/network.test.ts`: a network learning **XOR**, and one classifying the **spiral dataset** (`layers/neural/data/`) with softmax, cross-entropy and accuracy.
 
 ```ts
 const network = useNeuralNetwork(2)

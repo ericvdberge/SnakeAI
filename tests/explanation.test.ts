@@ -45,6 +45,19 @@ describe('useMoveExplanation', () => {
     expect(last.correction).toBe(-1) // at most 1 point per step
   })
 
+  it('records backpropagation layer by layer, matching the formulas', () => {
+    const e = useMoveExplanation(tinyRun(), 0)
+    const [hidden, output] = e.backward
+    // output layer is linear: δ = ∂L/∂Q = Q − target, non-zero only for the move that was made
+    expect(output!.dSums).toEqual(e.qValues.map((q, i) => q - e.target[i]!))
+    expect(output!.dSums.filter(d => d !== 0)).toHaveLength(1)
+    // ∂L/∂W = δ · inputsᵀ
+    output!.weightGradients.forEach((row, n) => row.forEach((g, i) => expect(g).toBeCloseTo(output!.dSums[n]! * e.activations[1]![i]!, 12)))
+    // the hidden layer receives Wᵀ δ, and relu lets it through only where the neuron was active
+    expect(hidden!.dOutputs).toEqual(output!.dInputs)
+    hidden!.dSums.forEach((d, n) => expect(d).toBe(e.activations[1]![n]! > 0 ? hidden!.dOutputs[n]! : 0))
+  })
+
   it('one learning step moves the guess towards the real value', () => {
     const run = tinyRun()
     const e = useMoveExplanation(run, 1, { learningRate: 0.05 })

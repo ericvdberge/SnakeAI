@@ -5,7 +5,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
   ssr: false,
   devtools: { enabled: false },
-  css: ['~/assets/css/main.css'],
+  css: ['katex/dist/katex.min.css', '~/assets/css/main.css'],
   app: {
     head: {
       title: 'SnakeAI · Neural Dashboard',

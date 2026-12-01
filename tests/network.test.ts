@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import X from './fixtures/spiral-X.json'
-import y from './fixtures/spiral-y.json'
+import X from '../layers/neural/data/spiral-X.json'
+import y from '../layers/neural/data/spiral-y.json'
 import { useAccuracy } from '../layers/neural/app/composables/useAccuracy'
 import type { ActivationName } from '../layers/neural/app/composables/useActivationFunction'
 import { useCategoricalCrossEntropy } from '../layers/neural/app/composables/useCategoricalCrossEntropy'

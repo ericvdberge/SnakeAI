@@ -1,3 +1,4 @@
+import { useActivationFunction } from './useActivationFunction'
 import { useMeanSquaredError } from './useMeanSquaredError'
 import { useNeuralNetwork } from './useNeuralNetwork'
 
@@ -46,6 +47,21 @@ export interface NeuronMath {
   restCount: number
   sum: number
   output: number
+}
+
+/** What backpropagation computed in one layer (layer 0 = the first hidden layer). */
+export interface BackwardStep {
+  layer: number
+  /** ∂L/∂a: how the loss changes with each output of this layer. */
+  dOutputs: number[]
+  /** δ = ∂L/∂z: the same, but for each neuron's sum (through the activation's slope). */
+  dSums: number[]
+  /** ∂L/∂W = δ · inputsᵀ, one row per neuron. */
+  weightGradients: number[][]
+  /** ∂L/∂b = δ */
+  biasGradients: number[]
+  /** ∂L/∂(inputs) = Wᵀ δ, handed to the previous layer as its dOutputs. */
+  dInputs: number[]
 }
 
 /** A weight that one learning step on this move would change. */
@@ -114,8 +130,27 @@ export function useMoveExplanation(run: ExplainableRun, index: number, options: 
   // ---- Backpropagation and one gradient-descent step, for this move alone ----
   const target = [...qValues]
   target[step.action] = guess + correction
+  const mse = useMeanSquaredError()
+  const loss = mse.forward(qValues, target)
   network.forward(state)
-  network.backward(useMeanSquaredError().backward(qValues, target))
+
+  // Walk backwards through the layers ourselves (like network.backward), keeping every step to show it.
+  const backward: BackwardStep[] = []
+  let dOutputs = mse.backward(qValues, target)
+  for (let l = network.layers.length - 1; l >= 0; l--) {
+    const layer = network.layers[l]!
+    const dSums = useActivationFunction(layer.activation).backward(layer.outputs, dOutputs)
+    const dInputs = layer.backward(dOutputs)
+    backward.unshift({
+      layer: l,
+      dOutputs,
+      dSums,
+      weightGradients: layer.weightGradients.map(row => [...row]),
+      biasGradients: [...layer.biasGradients],
+      dInputs,
+    })
+    dOutputs = dInputs
+  }
 
   const changes: WeightChange[] = []
   const weightsAfter = network.layers.map((layer, l) => layer.weights.map((row, n) => row.map((w, i) => {
@@ -145,6 +180,12 @@ export function useMoveExplanation(run: ExplainableRun, index: number, options: 
     guess,
     error: realValue - guess,
     correction,
+    /** The target vector: the current Q-values with only the taken move corrected. */
+    target,
+    /** Squared-error loss of this move: ½ (guess − corrected guess)². */
+    loss,
+    /** Backpropagation, layer by layer (index 0 = first hidden layer). */
+    backward,
     /** The weights that change the most, largest first. */
     topChanges: changes.slice(0, 8),
     changedCount: changes.length,

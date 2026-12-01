@@ -7,6 +7,7 @@
       </NuxtLink>
       <nav>
         <NuxtLink to="/">Dashboard</NuxtLink>
+        <NuxtLink to="/course">Course</NuxtLink>
         <NuxtLink to="/learn">Learn</NuxtLink>
         <NuxtLink to="/play">Play yourself</NuxtLink>
       </nav>
@@ -61,6 +62,7 @@ nav a {
   color: var(--text-dim);
   font-size: 14px;
 }
+nav a.router-link-active:not([href='/']),
 nav a.router-link-exact-active {
   color: var(--text);
   background: rgba(120, 160, 255, 0.1);
@@ -72,11 +74,22 @@ nav a.router-link-exact-active {
 }
 @media (max-width: 560px) {
   .topbar {
-    padding: 10px 16px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  nav {
+    gap: 0;
   }
   nav a {
-    padding: 6px 8px;
-    font-size: 13px;
+    padding: 6px 6px;
+    font-size: 12.5px;
+  }
+}
+@media (max-width: 430px) {
+  /* keep only the logo, so the four links fit */
+  .brand {
+    font-size: 0;
+    gap: 0;
   }
 }
 </style>
