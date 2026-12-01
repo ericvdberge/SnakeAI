@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BACKPROP as D } from '../../../course/decoders/part2'
 const { explanation, run } = useCourseReplay()
 
 const T = {
@@ -37,11 +38,11 @@ const allLayers = computed(() => (run.value?.sizes ?? [0, 0, 0, 0]).map((_, l) =
         outputs, how does it change with my weights, my bias and my inputs?</em>
       </p>
       <p>Take one layer. It received <CourseTex expr="\mathbf{a}^{\text{in}}" /> in the forward pass, and from the layer after it gets <CourseTex expr="\mathbf{g}" />:</p>
-      <CourseTex :expr="T.setup" block />
+      <CourseFormula :expr="T.setup" :decode="D.setup" />
 
       <h3>Step 1 · through the activation: δ</h3>
       <p>Each output depends only on its own sum (for element-wise activations), so the chain rule gives one multiplication per neuron:</p>
-      <CourseTex :expr="T.delta" block />
+      <CourseFormula :expr="T.delta" :decode="D.delta" />
       <p>
         <CourseTex expr="\boldsymbol{\delta}" /> ("delta", the <em>error signal</em>) is how the loss changes with each neuron's sum. With relu,
         <CourseTex expr="f'(z)" /> is 1 or 0, so an inactive neuron gets <CourseTex expr="\delta = 0" />: no blame, no learning, for this example.
@@ -49,20 +50,20 @@ const allLayers = computed(() => (run.value?.sizes ?? [0, 0, 0, 0]).map((_, l) =
 
       <h3>Step 2 · the weights: δ times the input</h3>
       <p>Weight <CourseTex expr="W_{ni}" /> only appears in neuron <em>n</em>'s sum, multiplied by input <em>i</em>, so:</p>
-      <CourseTex :expr="T.dW" block />
+      <CourseFormula :expr="T.dW" :decode="D.dW" />
       <p>That's an <em>outer product</em>: one row per neuron, one column per input. A weight gets a gradient only if <em>both</em> its neuron had an error and its input was non-zero.</p>
-      <CourseTex :expr="T.outer" block />
+      <CourseFormula :expr="T.outer" :decode="D.outer" />
       <p>The bias is added straight into the sum (<CourseTex expr="\partial z_n / \partial b_n = 1" />), so:</p>
-      <CourseTex :expr="T.db" block />
+      <CourseFormula :expr="T.db" :decode="D.db" />
 
       <h3>Step 3 · pass it back: Wᵀδ</h3>
       <p>Every input fed <em>every</em> neuron of this layer, so its blame adds up over all of them (the "sum over paths" rule):</p>
-      <CourseTex :expr="T.dIn" block />
+      <CourseFormula :expr="T.dIn" :decode="D.dIn" />
       <p>
         This vector is exactly the <CourseTex expr="\mathbf{g}" /> the previous layer needs. Hand it back and repeat. The very first <CourseTex expr="\mathbf{g}" />
         comes from the loss:
       </p>
-      <CourseTex :expr="T.start" block />
+      <CourseFormula :expr="T.start" :decode="D.start" />
 
       <h3>The algorithm</h3>
       <ol>

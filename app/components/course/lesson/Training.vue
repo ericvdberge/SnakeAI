@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TRAINING as D } from '../../../course/decoders/part2'
 const T = {
   epoch: String.raw`\text{updates per epoch} = \left\lceil \frac{N}{B} \right\rceil = \left\lceil \frac{300}{32} \right\rceil = 10`,
   params: String.raw`\underbrace{2\cdot 32 + 32}_{96} + \underbrace{32 \cdot 32 + 32}_{1056} + \underbrace{32 \cdot 3 + 3}_{99} = 1251 \text{ parameters}`,
@@ -29,13 +30,13 @@ const loop = [
         (one linear layer + softmax) can't solve it. Hidden layers with relu can, by bending many straight pieces into curves.
       </p>
       <p>The network in the lab: 2 inputs → 32 relu → 32 relu → 3 softmax, trained with cross-entropy.</p>
-      <CourseTex :expr="T.params" block />
+      <CourseFormula :expr="T.params" :decode="D.params" />
 
       <h3>Epochs, batches, shuffling</h3>
       <p>
         One <strong>epoch</strong> is one pass over the whole dataset. Each epoch is cut into <strong>batches</strong>, with one update per batch:
       </p>
-      <CourseTex :expr="T.epoch" block />
+      <CourseFormula :expr="T.epoch" :decode="D.epoch" />
       <p>Every epoch the data is <strong>shuffled</strong> first, so batches are different mixes each time, instead of, say, a batch with only class 0 pulling the weights one way and the next batch pulling them back.</p>
       <ol class="loop">
         <li v-for="[name, what] in loop" :key="name"><strong>{{ name }}</strong>: {{ what }}</li>

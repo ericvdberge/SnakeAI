@@ -7,7 +7,12 @@ const emit = defineEmits<{ passed: [] }>()
 
 /** The option picked for each question (null = not answered yet). */
 const picked = ref<(number | null)[]>(props.questions.map(() => null))
-watch(() => props.questions, qs => (picked.value = qs.map(() => null)))
+/** Hints the learner asked for (a wrong answer shows the hint as well). */
+const hintShown = ref<boolean[]>(props.questions.map(() => false))
+watch(() => props.questions, (qs) => {
+  picked.value = qs.map(() => null)
+  hintShown.value = qs.map(() => false)
+})
 
 const correctCount = computed(() => picked.value.filter((p, i) => p === props.questions[i]!.answer).length)
 const allCorrect = computed(() => correctCount.value === props.questions.length)
@@ -46,6 +51,10 @@ function pick(question: number, option: number) {
           <template v-if="picked[qi] === q.answer"> {{ q.explanation }}</template>
         </p>
       </Transition>
+      <p v-if="picked[qi] !== q.answer && (hintShown[qi] || picked[qi] !== null)" class="hint">
+        <strong>How to work it out:</strong> {{ q.hint }}
+      </p>
+      <button v-else-if="picked[qi] !== q.answer" type="button" class="hint-btn" @click="hintShown[qi] = true">Show a hint</button>
     </div>
     <p class="score" :class="{ done: allCorrect }">
       {{ correctCount }} / {{ questions.length }} correct{{ allCorrect ? ' · lesson complete!' : '' }}
@@ -127,6 +136,30 @@ function pick(question: number, option: number) {
 .feedback.ok {
   color: #c4f5e2;
   background: rgba(61, 255, 197, 0.06);
+}
+.hint {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #f3e3b5;
+  background: rgba(255, 211, 107, 0.07);
+  border: 1px solid rgba(255, 211, 107, 0.25);
+}
+.hint strong {
+  color: var(--gold);
+}
+.hint-btn {
+  margin-top: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 211, 107, 0.4);
+  background: transparent;
+  color: var(--gold);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
 }
 .score {
   margin: 0;

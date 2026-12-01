@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DQN as D } from '../../../course/decoders/part3'
 import { DEFAULT_DQN_OPTIONS } from '../../../../layers/neural/app/composables/useDQNAgent'
 
 const { run } = useCourseReplay()
@@ -42,20 +43,20 @@ const steps = [
         weights, so learning about one helps with the others, and the same approach scales to inputs no table could hold, like the raw pixels of a screen.
         So we let a network <em>be</em> the Q-function, with all its weights collected in <CourseTex expr="\boldsymbol{\theta}" />:
       </p>
-      <CourseTex :expr="T.approx" block />
+      <CourseFormula :expr="T.approx" :decode="D.approx" />
       <p>That's the snake network: 11 sensors in, 3 Q-values out. Everything from parts 1 and 2 applies; only the targets are new.</p>
 
       <h3>Turning Bellman into training examples</h3>
       <p>For a remembered move <CourseTex expr="(s, a, r, s', \text{done})" />, the Bellman equation says what <CourseTex expr="Q(s, a)" /> should have been. That becomes the regression target:</p>
-      <CourseTex :expr="T.target" block />
+      <CourseFormula :expr="T.target" :decode="D.target" />
       <p>and the loss over a batch is plain squared error, from lesson 4:</p>
-      <CourseTex :expr="T.loss" block />
+      <CourseFormula :expr="T.loss" :decode="D.loss" />
       <p>
         Two details make this work with the network code from part 1, which wants a full target <em>vector</em>. We only observed what happened after action
         <em>a</em>, so we copy the network's own guesses for the other actions into the target vector:
       </p>
-      <CourseTex :expr="T.vector" block />
-      <CourseTex :expr="T.grad" block />
+      <CourseFormula :expr="T.vector" :decode="D.vector" />
+      <CourseFormula :expr="T.grad" :decode="D.grad" />
       <p>
         The other actions get exactly zero error, so backpropagation leaves them alone. And the correction is clipped to at most 1 point per step, so one
         surprising crash can't yank the weights around (it behaves much like the Huber loss used in the original DQN paper).
@@ -75,7 +76,7 @@ const steps = [
       <p>
         <strong>Double DQN.</strong> Taking the max over noisy estimates is biased upwards: the action that happens to be overestimated wins.
       </p>
-      <CourseTex :expr="T.double" block />
+      <CourseFormula :expr="T.double" :decode="D.double" />
       <p>So the network being trained <em>picks</em> the best next action (the argmax), and the target network <em>scores</em> it. Their errors don't line up, which removes most of the over-optimism.</p>
 
       <h3>The whole loop, every move</h3>

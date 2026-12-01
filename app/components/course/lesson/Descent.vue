@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DESCENT as D } from '../../../course/decoders/part2'
 const { explanation, run } = useCourseReplay()
 
 const T = {
@@ -40,21 +41,21 @@ const focus = computed(() => {
         Backpropagation gives the gradient <CourseTex expr="\nabla L" />: for every weight, which way makes the loss <em>grow</em>. Gradient descent takes a
         small step the opposite way. Writing all weights and biases together as <CourseTex expr="\boldsymbol{\theta}" />:
       </p>
-      <CourseTex :expr="T.update" block />
+      <CourseFormula :expr="T.update" :decode="D.update" />
       <p>or, weight by weight, exactly what the code does:</p>
-      <CourseTex :expr="T.perWeight" block />
+      <CourseFormula :expr="T.perWeight" :decode="D.perWeight" />
       <p>
         <CourseTex expr="\eta" /> (eta) is the <strong>learning rate</strong>, the step size. Why does this lower the loss? From the linear approximation in lesson 5,
         with <CourseTex expr="\Delta\boldsymbol{\theta} = -\eta \nabla L" />:
       </p>
-      <CourseTex :expr="T.why" block />
+      <CourseFormula :expr="T.why" :decode="D.why" />
       <p>A squared length is never negative, so for a small enough step the loss goes down, unless the gradient is 0, and then we're at the bottom (or a flat spot).</p>
 
       <h3>How big a step?</h3>
       <p>Take the simplest loss, a parabola with curvature <em>c</em> and its minimum at <CourseTex expr="w^\ast" />. One update multiplies the distance to the minimum by a fixed factor:</p>
-      <CourseTex :expr="T.quad" block />
+      <CourseFormula :expr="T.quad" :decode="D.quad" />
       <p>The distance shrinks only if that factor is smaller than 1 in size:</p>
-      <CourseTex :expr="T.converge" block />
+      <CourseFormula :expr="T.converge" :decode="D.converge" />
       <ul>
         <li><CourseTex expr="\eta \ll 1/c" />: the factor is close to 1, so every step only removes a little of the distance. Safe, but slow.</li>
         <li><CourseTex expr="\eta = 1/c" />: the factor is 0. One step lands exactly on the minimum.</li>
@@ -68,7 +69,7 @@ const focus = computed(() => {
         The "true" gradient is the average over the whole dataset, which is expensive. <strong>Mini-batch SGD</strong> estimates it from a random batch of
         <em>B</em> examples:
       </p>
-      <CourseTex :expr="T.sgd" block />
+      <CourseFormula :expr="T.sgd" :decode="D.sgd" />
       <p>
         On average it points the right way (its expected value is the true gradient), but each estimate is a bit noisy. That noise is surprisingly useful:
         it shakes the weights out of shallow dips and flat saddle points. The snake agent uses <em>B</em> = 32, the spiral lab too.

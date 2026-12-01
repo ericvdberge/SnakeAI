@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LOSS as D } from '../../../course/decoders/part1'
 const { explanation, run } = useCourseReplay()
 const out = computed(() => (run.value?.sizes.length ?? 4) - 1)
 
@@ -31,35 +32,35 @@ const lossTex = computed(() => {
 
       <h3>Squared error: for numbers</h3>
       <p>When the output should be a number (a price, a temperature, a Q-value), compare it with the target <CourseTex expr="\mathbf{t}" /> by squaring the differences:</p>
-      <CourseTex :expr="T.mse" block />
+      <CourseFormula :expr="T.mse" :decode="D.mse" />
       <p>
         Squaring makes every error positive and punishes big errors much more than small ones (twice the error, four times the loss).
         The ½ is a convenience that makes the derivative clean:
       </p>
-      <CourseTex :expr="T.mseGrad" block />
+      <CourseFormula :expr="T.mseGrad" :decode="D.mseGrad" />
       <p>
         That's the first gradient of backpropagation. Its sign tells which way to move: if the output is too high, the gradient is positive and gradient
         descent pushes it down. Over a batch of <em>B</em> examples we average, which turns it into the <em>mean</em> squared error:
       </p>
-      <CourseTex :expr="T.batch" block />
+      <CourseFormula :expr="T.batch" :decode="D.batch" />
 
       <h3>Cross-entropy: for classes</h3>
       <p>
         When the network picks one of several classes, its softmax output <CourseTex expr="\mathbf{p}" /> is a probability per class. If the right class is
         <CourseTex expr="c" />, the loss only looks at how much probability it gave to <em>that</em> class:
       </p>
-      <CourseTex :expr="T.cce" block />
+      <CourseFormula :expr="T.cce" :decode="D.cce" />
       <p>
         With p = 1 (certain and right) the loss is 0; with p = 0.5 it's 0.69; as p → 0 it shoots to infinity. Written with a one-hot vector
         <CourseTex expr="\mathbf{y}" />, the general form is:
       </p>
-      <CourseTex :expr="T.onehot" block />
+      <CourseFormula :expr="T.onehot" :decode="D.onehot" />
       <p>
         Combined with softmax, the gradient with respect to the <em>sums</em> <CourseTex expr="\mathbf{z}" /> becomes beautifully simple. Using the softmax
         Jacobian from the previous lesson:
       </p>
-      <CourseTex :expr="T.derive1" block />
-      <CourseTex :expr="T.derive2" block />
+      <CourseFormula :expr="T.derive1" :decode="D.derive1" />
+      <CourseFormula :expr="T.derive2" :decode="D.derive2" />
       <p>
         "Predicted probability minus the truth." The project doesn't use this shortcut: it keeps cross-entropy and softmax as separate composables
         and lets backpropagation chain them, and a test checks that the result equals <CourseTex expr="\mathbf{p} - \mathbf{y}" />.

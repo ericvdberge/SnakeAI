@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NEURON as D } from '../../../course/decoders/part1'
 const { explanation } = useCourseReplay()
 const neuron = computed(() => explanation.value?.neurons[0] ?? null)
 
@@ -28,11 +29,11 @@ const liveTex = computed(() => {
         The artificial neuron keeps only the arithmetic of that idea: it takes some numbers in, weighs each one, adds them up, and decides how strongly to respond.
       </p>
       <p>A neuron with <em>n</em> inputs has <em>n</em> <strong>weights</strong> and one <strong>bias</strong>:</p>
-      <CourseTex :expr="T.vectors" block />
+      <CourseFormula :expr="T.vectors" :decode="D.vectors" />
       <p>It computes two things. First the <strong>weighted sum</strong> (also called the pre-activation):</p>
-      <CourseTex :expr="T.sum" block />
+      <CourseFormula :expr="T.sum" :decode="D.sum" />
       <p>and then its <strong>output</strong> (the activation), by passing the sum through an activation function <em>f</em>:</p>
-      <CourseTex :expr="T.act" block />
+      <CourseFormula :expr="T.act" :decode="D.act" />
       <ul>
         <li><strong>A weight</strong> <CourseTex expr="w_i" /> says how much input <CourseTex expr="x_i" /> matters, and in which direction: a large positive weight makes that input push the sum up strongly, a negative weight pushes it down.</li>
         <li><strong>The bias</strong> <CourseTex expr="b" /> is the sum when all inputs are 0. It shifts the neuron's threshold: with a negative bias the inputs have to work harder before the neuron becomes active.</li>
@@ -41,13 +42,13 @@ const liveTex = computed(() => {
 
       <h3>The geometric view: a neuron draws a line</h3>
       <p>The inputs where the sum is exactly zero form a <em>hyperplane</em>:</p>
-      <CourseTex :expr="T.plane" block />
+      <CourseFormula :expr="T.plane" :decode="D.plane" />
       <p>
         With 2 inputs that's a straight line, with 3 a flat plane, with 11 (the snake) an 11-dimensional "plane". The weight vector
         <CourseTex expr="\mathbf{w}" /> is perpendicular to it, and the bias moves it away from the origin. On one side <CourseTex expr="z > 0" />,
         on the other <CourseTex expr="z < 0" />, and how big <CourseTex expr="z" /> gets is proportional to how far you are from the line:
       </p>
-      <CourseTex :expr="T.distance" block />
+      <CourseFormula :expr="T.distance" :decode="D.distance" />
       <p>
         So a single neuron answers one question: <em>"which side of my line is this input on, and how far?"</em>
         Everything a network can do comes from combining many of these simple questions.
@@ -59,7 +60,7 @@ const liveTex = computed(() => {
           The snake's sensors are all 0 or 1. Multiplying by 0 removes a weight and multiplying by 1 keeps it, so the sum is just the bias plus
           the weights of the sensors that are switched on:
         </p>
-        <CourseTex :expr="T.binary" block />
+        <CourseFormula :expr="T.binary" :decode="D.binary" />
       </div>
     </CourseSection>
 

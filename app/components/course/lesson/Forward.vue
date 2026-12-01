@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FORWARD as D } from '../../../course/decoders/part1'
 const { explanation, run } = useCourseReplay()
 
 const T = {
@@ -26,19 +27,19 @@ const totalParams = computed(() => layers.value.reduce((s, l) => s + l.params, 0
         A layer is <em>m</em> neurons that all look at the same <em>n</em> inputs. Writing each neuron's weights as a row of a matrix
         <CourseTex expr="W" />, all <em>m</em> weighted sums become one matrix–vector product:
       </p>
-      <CourseTex :expr="T.layer" block />
-      <CourseTex :expr="T.matrix" block />
+      <CourseFormula :expr="T.layer" :decode="D.layer" />
+      <CourseFormula :expr="T.matrix" :decode="D.matrix" />
       <p>
         Row <em>j</em> of <CourseTex expr="W" /> holds neuron <em>j</em>'s weights, so <CourseTex expr="z_j = \mathbf{w}_j \cdot \mathbf{x} + b_j" />,
         exactly the neuron from lesson 1. Always check the shapes; they catch most mistakes:
       </p>
-      <CourseTex :expr="T.shapes" block />
+      <CourseFormula :expr="T.shapes" :decode="D.shapes" />
 
       <h3>The whole network: layers in a row</h3>
       <p>Call the input <CourseTex expr="\mathbf{a}^{(0)}" />. Every layer <em>l</em> takes the previous layer's output and produces its own:</p>
-      <CourseTex :expr="T.network" block />
+      <CourseFormula :expr="T.network" :decode="D.network" />
       <p>For the snake, with two relu hidden layers and a linear output, the whole network is one nested function:</p>
-      <CourseTex :expr="T.composed" block />
+      <CourseFormula :expr="T.composed" :decode="D.composed" />
       <p>This is the <strong>forward pass</strong>: run the input through every layer, left to right, keeping every intermediate output (backpropagation will need them).</p>
 
       <h3>The snake network, counted</h3>
@@ -58,7 +59,7 @@ const totalParams = computed(() => layers.value.reduce((s, l) => s + l.params, 0
         weights must shrink as <em>n</em> grows or the sums explode (or vanish) layer after layer. This project draws them uniformly, scaled by the
         number of inputs, a variant of He initialisation for relu:
       </p>
-      <CourseTex :expr="T.he" block />
+      <CourseFormula :expr="T.he" :decode="D.he" />
 
       <div class="callout">
         <span class="title">One example at a time vs. batches</span>
@@ -66,7 +67,7 @@ const totalParams = computed(() => layers.value.reduce((s, l) => s + l.params, 0
           The code here pushes one example through at a time, because it's easiest to read. Libraries like PyTorch stack <em>B</em> examples as
           rows of a matrix and do them all in one multiplication. Same maths, just faster on a GPU:
         </p>
-        <CourseTex :expr="T.batch" block />
+        <CourseFormula :expr="T.batch" :decode="D.batch" />
       </div>
     </CourseSection>
 

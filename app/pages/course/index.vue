@@ -21,13 +21,16 @@ const totalMinutes = LESSONS.reduce((total, l) => total + l.minutes, 0)
       <div class="facts">
         <span><b>{{ LESSONS.length }}</b> lessons</span>
         <span><b>~{{ Math.round(totalMinutes / 60 * 10) / 10 }}</b> hours</span>
-        <span><b>{{ LESSONS.length * 3 }}</b> quiz questions</span>
+        <span><b>{{ LESSONS.reduce((n, l) => n + l.quiz.length, 0) }}</b> quiz questions</span>
         <span><b>{{ progress.done.value.length }}</b> done</span>
       </div>
       <NuxtLink :to="`/course/${nextLesson.slug}`" class="btn primary big">
         {{ progress.done.value.length ? 'Continue' : 'Start' }}: {{ nextLesson.title }} →
       </NuxtLink>
-      <p class="prereq">You need: basic algebra, and some JavaScript/TypeScript to follow the code. The calculus is explained when it's needed.</p>
+      <p class="prereq">
+        You don't need to be good at maths: you need some JavaScript. Lesson 0 teaches you to read every formula as code, every formula has a
+        <strong>Decode</strong> button that explains it in plain words, and every quiz question has a hint.
+      </p>
     </header>
 
     <section v-for="(m, mi) in COURSE" :key="m.title" class="part">

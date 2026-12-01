@@ -13,6 +13,7 @@ useHead(() => ({ title: `${lesson.value?.title ?? 'Course'} · SnakeAI course` }
 
 /** Each lesson's text and labs live in their own component, loaded when needed. */
 const BODIES: Record<string, ReturnType<typeof defineAsyncComponent>> = {
+  math: defineAsyncComponent(() => import('../../components/course/lesson/MathPrimer.vue')),
   neuron: defineAsyncComponent(() => import('../../components/course/lesson/Neuron.vue')),
   activations: defineAsyncComponent(() => import('../../components/course/lesson/Activations.vue')),
   forward: defineAsyncComponent(() => import('../../components/course/lesson/Forward.vue')),
@@ -26,6 +27,7 @@ const BODIES: Record<string, ReturnType<typeof defineAsyncComponent>> = {
 }
 const body = computed(() => BODIES[slug.value])
 
+const settings = useCourseSettings()
 const progress = useCourseProgress()
 const finishedCount = computed(() => progress.done.value.length)
 
@@ -59,6 +61,13 @@ watch(slug, () => window.scrollTo({ top: 0 }))
         <p class="eyebrow">{{ part?.title }} · lesson {{ position + 1 }} of {{ LESSONS.length }} · {{ lesson.minutes }} min</p>
         <h1>{{ lesson.title }}</h1>
         <p class="summary">{{ lesson.summary }}</p>
+        <label class="explain-all">
+          <input v-model="settings.explainAll" type="checkbox">
+          <span>
+            <strong>Explain every formula</strong>: open the plain-words decoder under each formula. Each one also has its own <em>Decode</em> button.
+            <template v-if="slug !== 'math'">Stuck on a symbol? Look it up in the <NuxtLink to="/course/math" @click.stop>symbol dictionary</NuxtLink>.</template>
+          </span>
+        </label>
         <div class="objectives">
           <p>After this lesson you can:</p>
           <ul>
@@ -206,6 +215,29 @@ h1 {
   margin: 0 0 18px;
   font-size: 18px;
   color: var(--text-dim);
+}
+.explain-all {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 211, 107, 0.35);
+  background: rgba(255, 211, 107, 0.05);
+  font-size: 14px;
+  color: #cdd6f4;
+  cursor: pointer;
+}
+.explain-all input {
+  margin-top: 3px;
+  accent-color: var(--gold);
+}
+.explain-all strong {
+  color: var(--gold);
+}
+.explain-all a {
+  color: var(--gold);
 }
 .objectives {
   padding: 14px 18px;

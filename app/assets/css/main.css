@@ -164,6 +164,14 @@ button {
   background: rgba(120, 160, 255, 0.1);
   color: #cfe0ff;
 }
+/* code blocks (pre > code) are not inline code: no pill background */
+.lesson-body pre code {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: inherit;
+  color: inherit;
+}
 /* A live number from the snake's game */
 .lesson-body .live {
   font-family: var(--mono);

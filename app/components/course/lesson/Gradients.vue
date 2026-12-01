@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { GRADIENTS as D } from '../../../course/decoders/part2'
 const T = {
   derivative: String.raw`f'(x) = \lim_{h \to 0} \frac{f(x + h) - f(x)}{h}`,
   example: String.raw`f(w) = w^2 \;\Rightarrow\; \frac{(w+h)^2 - w^2}{h} = \frac{2wh + h^2}{h} = 2w + h \;\xrightarrow{h \to 0}\; 2w`,
@@ -24,49 +25,49 @@ const T = {
       </p>
 
       <h3>The derivative</h3>
-      <CourseTex :expr="T.derivative" block />
+      <CourseFormula :expr="T.derivative" :decode="D.derivative" />
       <p>It's the slope of <em>f</em> at <em>x</em>: how much the output changes per unit of input, for a very small change. For example:</p>
-      <CourseTex :expr="T.example" block />
+      <CourseFormula :expr="T.example" :decode="D.example" />
 
       <h3>Partial derivatives and the gradient</h3>
       <p>The loss has many inputs (all the weights). A <strong>partial derivative</strong> nudges one of them and keeps all others fixed:</p>
-      <CourseTex :expr="T.partial" block />
+      <CourseFormula :expr="T.partial" :decode="D.partial" />
       <p>Collect them all in one vector and you have the <strong>gradient</strong>:</p>
-      <CourseTex :expr="T.gradient" block />
+      <CourseFormula :expr="T.gradient" :decode="D.gradient" />
       <p>
         The gradient points in the direction in which the loss <em>increases</em> fastest. For a small change of the weights, the loss changes by about the
         dot product of the gradient and the change:
       </p>
-      <CourseTex :expr="T.linear" block />
+      <CourseFormula :expr="T.linear" :decode="D.linear" />
       <p>So stepping against the gradient, <CourseTex expr="\Delta\mathbf{w} = -\eta \nabla L" />, lowers the loss. That's lesson 7. First we need the gradient itself.</p>
 
       <h3>The chain rule</h3>
       <p>A network is functions inside functions. The chain rule says how to differentiate such a chain: multiply the derivatives of each link.</p>
-      <CourseTex :expr="T.chain1" block />
+      <CourseFormula :expr="T.chain1" :decode="D.chain1" />
       <p>For one neuron followed by a loss, there are three links, from the weight to the loss:</p>
-      <CourseTex :expr="T.chainNeuron" block />
+      <CourseFormula :expr="T.chainNeuron" :decode="D.chainNeuron" />
       <p>
         Read it right to left: the weight changes the sum by <CourseTex expr="x" /> per unit, the sum changes the output by the activation's slope
         <CourseTex expr="f'(z)" />, and the output changes the loss by <CourseTex expr="\ell'(a)" />. The bias is the same, except
         <CourseTex expr="\partial z / \partial b = 1" />:
       </p>
-      <CourseTex :expr="T.bias" block />
+      <CourseFormula :expr="T.bias" :decode="D.bias" />
       <p>
         One more rule is needed for networks: when a value feeds into <em>several</em> places (an input goes to every neuron of the next layer), its
         effects add up over all paths:
       </p>
-      <CourseTex :expr="T.paths" block />
+      <CourseFormula :expr="T.paths" :decode="D.paths" />
       <p>Those two ideas, multiply along a chain and add over paths, are all of backpropagation.</p>
 
       <h3>Checking a gradient by nudging</h3>
       <p>
         There's a slow but foolproof way to get a derivative: actually nudge the input and measure. The <em>central difference</em> nudges both ways:
       </p>
-      <CourseTex :expr="T.central" block />
+      <CourseFormula :expr="T.central" :decode="D.central" />
       <p>Why both ways? Expand with Taylor's series:</p>
-      <CourseTex :expr="T.taylor" block />
+      <CourseFormula :expr="T.taylor" :decode="D.taylor" />
       <p>Subtracting the two cancels every even term, including the large <CourseTex expr="\varepsilon^2" /> one:</p>
-      <CourseTex :expr="T.error" block />
+      <CourseFormula :expr="T.error" :decode="D.error" />
       <p>
         With <CourseTex expr="\varepsilon = 10^{-6}" /> the error is around <CourseTex expr="10^{-12}" />. It's far too slow for training (two forward passes
         <em>per weight</em>), but perfect for testing that a hand-written backward pass is correct. That's called <strong>gradient checking</strong>.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { QLEARNING as D } from '../../../course/decoders/part3'
 const { explanation } = useCourseReplay()
 
 const T = {
@@ -27,7 +28,7 @@ const T = {
         <strong>state</strong> <CourseTex expr="s_t" />, picks an <strong>action</strong> <CourseTex expr="a_t" />, and the environment answers with a
         <strong>reward</strong> <CourseTex expr="r_{t+1}" /> and the next state:
       </p>
-      <CourseTex :expr="T.loop" block />
+      <CourseFormula :expr="T.loop" :decode="D.loop" />
       <table>
         <thead><tr><th /><th>in the snake</th></tr></thead>
         <tbody>
@@ -44,32 +45,32 @@ const T = {
         So the agent cares about the <strong>return</strong>, all future rewards, where each step further away counts a bit less, by the
         <strong>discount factor</strong> γ:
       </p>
-      <CourseTex :expr="T.ret" block />
+      <CourseFormula :expr="T.ret" :decode="D.ret" />
       <p>
         With γ = 0.9, every step of delay multiplies a reward by 0.9: an apple eaten 10 moves later than another counts 0.9¹⁰ ≈ 35% as much. γ &lt; 1 also keeps the sum finite. Notice the return is recursive,
         which is the key to everything below:
       </p>
-      <CourseTex :expr="T.recursion" block />
+      <CourseFormula :expr="T.recursion" :decode="D.recursion" />
 
       <h3>Q-values</h3>
       <p>
         The <strong>Q-value</strong> of an action in a state is the return you can expect if you take that action now and play according to policy π afterwards:
       </p>
-      <CourseTex :expr="T.q" block />
+      <CourseFormula :expr="T.q" :decode="D.q" />
       <p>If we knew Q, playing well would be trivial, just pick the action with the highest Q-value (the <em>greedy</em> policy):</p>
-      <CourseTex :expr="T.greedy" block />
+      <CourseFormula :expr="T.greedy" :decode="D.greedy" />
 
       <h3>The Bellman equation</h3>
       <p>
         Apply the recursion <CourseTex expr="G_t = r_{t+1} + \gamma G_{t+1}" /> to the <em>best</em> possible play and you get the Bellman optimality equation.
         The value of a move is its reward plus the discounted value of the best move afterwards:
       </p>
-      <CourseTex :expr="T.bellman" block />
+      <CourseFormula :expr="T.bellman" :decode="D.bellman" />
       <p>
         This connects each Q-value to the next state's Q-values. Q-learning turns it into an update: after each move, nudge the current guess towards the
         right-hand side, the <strong>target</strong>, with step size α:
       </p>
-      <CourseTex :expr="T.update" block />
+      <CourseFormula :expr="T.update" :decode="D.update" />
       <p>
         At first all guesses are wrong, but the reward is real. The +10 of an apple first fixes the Q-value of the move right before it; next time, that
         value improves the target for the move before <em>that</em>, and so on. Value flows backwards from rewards, one step per visit. The corridor lab
@@ -80,7 +81,7 @@ const T = {
       <p>
         Always picking the best-known move means never finding out about better ones. <strong>ε-greedy</strong> mixes in random moves:
       </p>
-      <CourseTex :expr="T.epsilon" block />
+      <CourseFormula :expr="T.epsilon" :decode="D.epsilon" />
       <p>The snake starts at ε = 1 (all random) and lowers it after every game; the next lesson has the exact schedule.</p>
     </CourseSection>
 
