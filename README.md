@@ -3,7 +3,7 @@
 A snake game and a neural network, written from scratch, that learns to play it through reinforcement learning (Deep Q-learning). An animated 3D dashboard shows it training live.
 
 - **Training dashboard** (`/`): signals stream through the layers in 3D, connections flash when their weights update, and a replay timeline lets you scrub through how the network changed. It also has live charts, weight heatmaps, the agent's current game and a network builder.
-- **Learn** (`/learn`): replays the best game move by move, with the board (and what its sensors see) next to the network that played it. It shows one neuron's arithmetic, the Q-values it compared, and how it learned.
+- **Learn** (`/learn`): replays the best game move by move, with the board (and what its sensors see) next to the network that played it. It shows one neuron's arithmetic, the Q-values it compared, and how it learned. **"Explain this move step by step"** opens a guided tour that follows one move through the network chapter by chapter: what it sees, how neurons add up, its answer, the reward, the error, backpropagation and the weight changes. The part being explained stays sharp and the rest is blurred.
 - **Play yourself** (`/play`): the same game with the same rules. Tick "Show sensors" to see what the AI sees.
 
 ```bash
@@ -46,6 +46,7 @@ Every concept is a small composable in its own file, with comments explaining ea
 | 14 | `useEpsilonGreedy.ts` | When to try a random move and when to pick the best one |
 | 15 | `useDQNAgent.ts` | Pick a move, remember it, learn its real value: `reward + 0.9 × best next value` |
 | 16 | `useTrainer.ts` | Plays game after game and keeps the best one |
+| 17 | `useMoveExplanation.ts` | One move, explained with real numbers: the sums, the error, the weight changes (used by the tour) |
 
 The rest is infrastructure: running training in a Web Worker (`useTrainingWorker`, `useTraining`), the replay player (`useRunReplay`) and the 3D scene (`useNetworkScene`).
 

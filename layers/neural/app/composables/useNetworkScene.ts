@@ -24,6 +24,28 @@ export interface NetworkSceneData {
   action: number
 }
 
+/**
+ * What to focus on (used by the guided tour). Everything else fades out.
+ * Layers are counted from the input layer: 0 = inputs, 1 = first hidden layer, …
+ */
+export interface SceneFocus {
+  /** Neuron layers that stay lit (an empty list dims the whole network). */
+  layers: number[]
+  /** One neuron to highlight, together with the connections coming into it. */
+  neuron?: { layer: number, index: number }
+  /** Connections to show in gold, as [weight matrix, neuron, input]. */
+  connections?: [number, number, number][]
+  /** Send the particle stream backwards, like the error flowing back during backpropagation. */
+  backward?: boolean
+}
+
+/** A circle on screen (px) around the focused part, for a spotlight. */
+export interface ScreenCircle {
+  x: number
+  y: number
+  r: number
+}
+
 export interface ScreenPoint {
   x: number
   y: number
@@ -50,6 +72,8 @@ const NEURON_IDLE = new THREE.Color(0.07, 0.1, 0.26)
 const NEURON_HOT = new THREE.Color(0.3, 1.2, 2.0)
 const INPUT_HOT = new THREE.Color(0.35, 1.8, 1.0)
 const ACTION_HOT = new THREE.Color(2.4, 1.5, 0.3)
+const FOCUS_HOT = new THREE.Color(2.6, 2.2, 1.2)
+const ERROR_FLOW = new THREE.Color(1.6, 0.55, 0.12)
 
 interface Topology {
   sizes: number[]
@@ -155,6 +179,11 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
   let runningMaxDelta = 1e-6
   let action = 0
 
+  // Focus (guided tour): which parts stay lit. layerLight eases towards 1 (lit) or a dim value.
+  let focus: SceneFocus | null = null
+  let layerLight: number[] = []
+  let highlighted = new Set<number>()
+
   // Particle state
   let pConn = new Int32Array(0)
   let pT = new Float32Array(0)
@@ -254,6 +283,8 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
     shownActivation = new Float32Array(total)
     flash = new Float32Array(topo.connectionCount)
     layerPulse = sizes.map(() => 0)
+    layerLight = sizes.map(() => 1)
+    setFocus(focus)
     weights = []
     normWeights = sizes.slice(1).map((n, l) => new Float32Array(n * sizes[l]!))
     pConn = new Int32Array(PARTICLE_COUNT).fill(-1)
@@ -414,8 +445,17 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
 
       const w = normWeights[where.layer]![where.o * t.sizes[where.layer]! + where.i]!
       const strength = Math.abs(w) * (0.3 + neuronActivation(where.layer, where.i))
-      const fade = Math.sin(Math.PI * k)
-      tmpColor.copy(w >= 0 ? POSITIVE : NEGATIVE).multiplyScalar(0.35 + 1.1 * strength)
+      const fade = Math.sin(Math.PI * k) * Math.min(layerLight[where.layer] ?? 1, layerLight[where.layer + 1] ?? 1)
+      if (focus?.backward) {
+        // backpropagation: the stream runs from the outputs back to the inputs, in "error" orange
+        posArray[p * 3] = b.x + (a.x - b.x) * eased + pJitter[p * 3]!
+        posArray[p * 3 + 1] = b.y + (a.y - b.y) * eased + pJitter[p * 3 + 1]!
+        posArray[p * 3 + 2] = b.z + (a.z - b.z) * eased + pJitter[p * 3 + 2]!
+        tmpColor.copy(ERROR_FLOW).multiplyScalar(0.5 + strength)
+      }
+      else {
+        tmpColor.copy(w >= 0 ? POSITIVE : NEGATIVE).multiplyScalar(0.35 + 1.1 * strength)
+      }
       colArray[p * 3] = tmpColor.r * fade
       colArray[p * 3 + 1] = tmpColor.g * fade
       colArray[p * 3 + 2] = tmpColor.b * fade
@@ -432,6 +472,13 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
     const ease = 1 - Math.exp(-dt * 8)
     const last = t.sizes.length - 1
 
+    // Focus: ease every layer's light towards lit (1) or dimmed
+    const lightEase = 1 - Math.exp(-dt * 4)
+    for (let l = 0; l < t.sizes.length; l++) {
+      const lit = !focus || focus.layers.includes(l)
+      layerLight[l]! += ((lit ? 1 : 0.08) - layerLight[l]!) * lightEase
+    }
+
     // Neurons
     for (let l = 0; l < t.sizes.length; l++) {
       const offset = t.neuronOffset[l]!
@@ -440,11 +487,16 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
         shownActivation[n]! += (targetActivation[n]! - shownActivation[n]!) * ease
         const a = shownActivation[n]!
         const isAction = l === last && i === action
+        const isFocus = focus?.neuron?.layer === l && focus.neuron.index === i
+        const sameLayerAsFocus = focus?.neuron?.layer === l && !isFocus
+        const light = layerLight[l]! * (sameLayerAsFocus ? 0.45 : 1)
         const hot = isAction ? ACTION_HOT : l === 0 ? INPUT_HOT : NEURON_HOT
         tmpColor.copy(NEURON_IDLE).lerp(hot, isAction ? Math.max(a, 0.85) : a)
+        if (isFocus) tmpColor.lerp(FOCUS_HOT, 0.6 + 0.2 * Math.sin(time * 5))
+        tmpColor.multiplyScalar(0.15 + 0.85 * light)
         neurons.setColorAt(n, tmpColor)
         const breathe = 1 + 0.06 * Math.sin(time * 2.2 + n)
-        const s = (0.75 + 1.1 * a + (isAction ? 0.5 : 0)) * breathe
+        const s = (0.75 + 1.1 * a + (isAction ? 0.5 : 0)) * breathe * (0.6 + 0.4 * light) * (isFocus ? 1.7 + 0.15 * Math.sin(time * 5) : 1)
         tmpMatrix.makeScale(s, s, s).setPosition(t.positions[l]![i]!)
         neurons.setMatrixAt(n, tmpMatrix)
       }
@@ -456,10 +508,13 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
     const colorAttr = lines.geometry.getAttribute('color') as THREE.BufferAttribute
     const colors = colorAttr.array as Float32Array
     const flashDecay = Math.exp(-dt * 2.2)
+    const goldPulse = 0.8 + 0.4 * Math.sin(time * 4)
     for (let l = 0; l < normWeights.length; l++) {
       const w = normWeights[l]!
       const nIn = t.sizes[l]!
       const offset = t.connectionOffset[l]!
+      const layerLit = Math.min(layerLight[l]!, layerLight[l + 1]!)
+      const intoFocusNeuron = focus?.neuron?.layer === l + 1
       for (let c = 0; c < w.length; c++) {
         const conn = offset + c
         const wn = w[c]!
@@ -468,10 +523,15 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
         const base = 0.006 + 0.16 * mag * mag * (0.2 + aIn)
         const f = flash[conn]!
         flash[conn] = f * flashDecay
+        // focus: connections into the focused neuron stand out, highlighted ones turn gold
+        let light = layerLit
+        if (intoFocusNeuron) light *= Math.floor(c / nIn) === focus!.neuron!.index ? 3 : 0.2
+        if (highlighted.size) light *= highlighted.has(conn) ? 0 : 0.35
+        const gold = highlighted.has(conn) ? goldPulse : 0
         const src = wn >= 0 ? POSITIVE : NEGATIVE
-        const r = src.r * base + FLASH.r * f * 0.35
-        const g = src.g * base + FLASH.g * f * 0.35
-        const b = src.b * base + FLASH.b * f * 0.35
+        const r = src.r * base * light + FLASH.r * (f * 0.35 + gold)
+        const g = src.g * base * light + FLASH.g * (f * 0.35 + gold)
+        const b = src.b * base * light + FLASH.b * (f * 0.35 + gold)
         colors[conn * 6] = r * (0.5 + aIn)
         colors[conn * 6 + 1] = g * (0.5 + aIn)
         colors[conn * 6 + 2] = b * (0.5 + aIn)
@@ -512,6 +572,10 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
         camera.position.copy(homeCamera)
         controls.target.copy(homeTarget)
       }
+      // Turn towards whatever is in focus, and slow the spin down so it's easy to read.
+      const goal = focusCenter() ?? homeTarget
+      controls.target.lerp(goal, 1 - Math.exp(-dt * 2.5))
+      controls.autoRotateSpeed = focus ? 0.12 : 0.45
       controls.update()
     }
   }
@@ -540,6 +604,44 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
     starfield.rotation.y += dt * 0.01
     composer?.render(dt)
     options.onFrame?.()
+  }
+
+  /** Focus on part of the network (null = show everything). */
+  function setFocus(next: SceneFocus | null) {
+    focus = next
+    highlighted = new Set()
+    if (!topo || !next?.connections) return
+    for (const [layer, neuron, input] of next.connections) {
+      highlighted.add(topo.connectionOffset[layer]! + neuron * topo.sizes[layer]! + input)
+    }
+  }
+
+  /** The world position to look at for the current focus. */
+  function focusCenter(): THREE.Vector3 | null {
+    if (!focus || !topo) return null
+    if (focus.neuron) return topo.positions[focus.neuron.layer]?.[focus.neuron.index]?.clone() ?? null
+    if (!focus.layers.length) return null
+    const xs = focus.layers.map(l => topo!.positions[l]![0]!.x)
+    return new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 0, 0)
+  }
+
+  /** A circle on screen around the focused part (for a spotlight), or null when nothing is focused. */
+  function projectFocus(): ScreenCircle | null {
+    const el = container.value
+    const center = focusCenter()
+    if (!el || !center || !topo || !focus) return null
+    const toScreen = (v: THREE.Vector3) => {
+      tmpVec.copy(v).project(camera)
+      return { x: (tmpVec.x * 0.5 + 0.5) * el.clientWidth, y: (-tmpVec.y * 0.5 + 0.5) * el.clientHeight }
+    }
+    const c = toScreen(center)
+    if (focus.neuron) return { ...c, r: 70 }
+    // big enough to cover the focused layers: their height and the distance between them
+    const xs = focus.layers.map(l => topo!.positions[l]![0]!.x)
+    const radius = Math.max(...focus.layers.map(l => topo!.radius[l]!))
+    const top = toScreen(center.clone().setY(radius + 0.5))
+    const side = toScreen(center.clone().setX(Math.max(...xs) + 1.5))
+    return { ...c, r: Math.max(Math.hypot(top.x - c.x, top.y - c.y), Math.hypot(side.x - c.x, side.y - c.y)) + 30 }
   }
 
   /** Screen position (px, relative to the container) of a neuron, for HTML labels. */
@@ -626,5 +728,5 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
     renderer?.domElement.remove()
   })
 
-  return { setTopology, update, project }
+  return { setTopology, update, project, setFocus, projectFocus }
 }

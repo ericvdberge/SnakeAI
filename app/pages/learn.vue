@@ -80,6 +80,19 @@ const scoreSeries = computed(() => {
   ]
 })
 
+// ---- Guided tour of one move ----
+const tourOpen = ref(false)
+const tourIndex = ref(0)
+function openTour() {
+  replay.pause()
+  tourIndex.value = Math.min(replay.index.value, total.value - 1)
+  tourOpen.value = true
+}
+function closeTour() {
+  replay.seek(tourIndex.value)
+  tourOpen.value = false
+}
+
 const fmt = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2)
 const SPEEDS = [0.5, 1, 2, 4]
 </script>
@@ -138,6 +151,10 @@ const SPEEDS = [0.5, 1, 2, 4]
             centered
           />
         </ClientOnly>
+        <button type="button" class="tour-cta" @click="openTour">
+          <span class="spark" aria-hidden="true" />
+          Explain this move step by step
+        </button>
       </div>
 
       <div class="panel transport">
@@ -160,7 +177,9 @@ const SPEEDS = [0.5, 1, 2, 4]
       </div>
     </section>
 
-    <section v-else class="panel empty">
+    <MoveTour v-if="tourOpen && run" v-model:index="tourIndex" :run="run" @close="closeTour" />
+
+    <section v-if="!run" class="panel empty">
       <h2>No best run yet</h2>
       <p>Press <strong>Train now</strong>: the snake starts learning in the background, and its best game shows up here within seconds.</p>
     </section>
@@ -333,6 +352,45 @@ const SPEEDS = [0.5, 1, 2, 4]
   overflow: hidden;
   border: 1px solid var(--border);
   background: #03050c;
+}
+.tour-cta {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 211, 107, 0.6);
+  background: linear-gradient(135deg, rgba(255, 157, 61, 0.25), rgba(255, 211, 107, 0.15));
+  color: var(--gold);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 0 30px rgba(255, 211, 107, 0.25);
+  animation: cta-glow 2.4s ease-in-out infinite;
+  white-space: nowrap;
+}
+.tour-cta:hover {
+  background: linear-gradient(135deg, rgba(255, 157, 61, 0.4), rgba(255, 211, 107, 0.25));
+}
+.tour-cta:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.spark {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 12px var(--gold);
+}
+@keyframes cta-glow {
+  50% {
+    box-shadow: 0 0 46px rgba(255, 211, 107, 0.45);
+  }
 }
 .transport {
   grid-column: 1 / -1;
