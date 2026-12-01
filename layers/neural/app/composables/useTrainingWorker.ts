@@ -1,6 +1,6 @@
 import { useDQNAgent, type DQNOptions } from './useDQNAgent'
 import { useNeuralNetwork } from './useNeuralNetwork'
-import { useTrainer, type Environment, type EpisodeStats } from './useTrainer'
+import { useTrainer, type BestRun, type Environment, type EpisodeStats } from './useTrainer'
 
 /** Settings for a training run, sent from the dashboard to the worker. */
 export interface TrainingSetup {
@@ -38,6 +38,8 @@ export interface TrainingFrame<V = unknown> {
   epsilon: number
   updates: number
   memorySize: number
+  /** Only present when a new best episode finished since the previous frame. */
+  bestRun?: BestRun<V>
 }
 
 export const DEFAULT_SETUP: TrainingSetup = { hiddenLayers: [24, 16], learningRate: 0.03 }
@@ -56,6 +58,7 @@ export function useTrainingWorker<V>(
   let budget = 0
   let finished: EpisodeStats[] = []
   let lastFrame = 0
+  let sentBestRun: BestRun<V> | null = null
   let trainer = setup(DEFAULT_SETUP)
 
   function setup({ hiddenLayers, learningRate, agent, env }: TrainingSetup) {
@@ -85,6 +88,10 @@ export function useTrainingWorker<V>(
       epsilon: agent.epsilon,
       updates: agent.updates,
       memorySize: agent.memorySize,
+    }
+    if (trainer.bestRun && trainer.bestRun !== sentBestRun) {
+      sentBestRun = trainer.bestRun
+      frame.bestRun = trainer.bestRun
     }
     finished = []
     scope.postMessage(frame)

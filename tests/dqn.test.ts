@@ -38,4 +38,21 @@ describe('useTrainer on snake', () => {
     const late = scores.slice(-30)
     expect(late.reduce((a, b) => a + b, 0) / late.length).toBeGreaterThan(5)
   })
+
+  it('records the best episode move by move', () => {
+    const env = useSnakeEnvironment({ width: 8, height: 8, random: useRandom(3) })
+    const trainer = useTrainer(env, useDQNAgent(useNeuralNetwork(11).dense(8).dense(3, 'linear').build({ seed: 3 }), { seed: 3 }))
+    let best = -1
+    while (trainer.episode < 30) {
+      const stats = trainer.step()
+      if (stats) best = Math.max(best, stats.score)
+    }
+    const run = trainer.bestRun!
+    expect(run.score).toBe(best)
+    expect(run.steps.length).toBeGreaterThan(0)
+    expect(run.finalView.alive).toBe(false)
+    expect(run.steps[0]!.activations.map(a => a.length)).toEqual([11, 8, 3])
+    expect(run.weights.map(w => w.length)).toEqual([8, 3])
+    expect(run.biases.map(b => b.length)).toEqual([8, 3])
+  })
 })

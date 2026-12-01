@@ -35,6 +35,8 @@ export interface NetworkSceneOptions {
   stream: Ref<boolean>
   /** Called after each rendered frame, e.g. to position HTML labels with `project`. */
   onFrame?: () => void
+  /** Frame the network in the middle (default: shifted right to leave room for a HUD on the left). */
+  centered?: boolean
 }
 
 const LAYER_SPACING = 6.5
@@ -162,9 +164,9 @@ export function useNetworkScene(container: Ref<HTMLElement | undefined>, options
   const tmpColor = new THREE.Color()
   const tmpMatrix = new THREE.Matrix4()
   const tmpVec = new THREE.Vector3()
-  const homeCamera = new THREE.Vector3(-12, 6, 24)
-  /** Orbit around a point left of the network so it sits right of the HUD. */
-  const homeTarget = new THREE.Vector3(-3.5, 0, 0)
+  const homeCamera = options.centered ? new THREE.Vector3(-8, 4.5, 18) : new THREE.Vector3(-12, 6, 24)
+  /** Orbit around a point left of the network so it sits right of the HUD (unless centered). */
+  const homeTarget = new THREE.Vector3(options.centered ? 0 : -3.5, 0, 0)
 
   function disposeTopology() {
     for (const obj of [neurons, lines, particles, ...rings]) {

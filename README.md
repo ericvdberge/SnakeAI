@@ -3,6 +3,7 @@
 A snake game and a neural network, written from scratch, that learns to play it through reinforcement learning (Double DQN). An animated 3D dashboard shows it training live.
 
 - **Training dashboard** (`/`): signals stream through the layers in 3D, connections flash when their weights update, and a replay timeline lets you scrub through how the network changed. It also has live charts, weight heatmaps, the agent's current game and a network builder.
+- **Learn** (`/learn`): replays the best game move by move, with the board next to the network that played it. It shows what the network saw, one neuron's arithmetic, the Q-values it compared, and how it learned.
 - **Play yourself** (`/play`): the same game with the same rules.
 
 ```bash

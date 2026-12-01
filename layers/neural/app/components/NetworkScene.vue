@@ -10,6 +10,8 @@ const props = defineProps<{
   qValues?: number[]
   flyThrough?: boolean
   stream?: boolean
+  /** Frame the network in the middle instead of leaving room for a HUD on the left. */
+  centered?: boolean
 }>()
 
 const container = ref<HTMLDivElement>()
@@ -33,7 +35,7 @@ function placeLabels() {
   place(outputLabels.value, last)
 }
 
-const scene = useNetworkScene(container, { flyThrough, stream, onFrame: placeLabels })
+const scene = useNetworkScene(container, { flyThrough, stream, onFrame: placeLabels, centered: props.centered })
 
 watch(() => props.sizes?.join(), () => {
   if (props.sizes) scene.setTopology(props.sizes)

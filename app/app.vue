@@ -6,7 +6,8 @@
         Snake<span>AI</span>
       </NuxtLink>
       <nav>
-        <NuxtLink to="/">Training dashboard</NuxtLink>
+        <NuxtLink to="/">Dashboard</NuxtLink>
+        <NuxtLink to="/learn">Learn</NuxtLink>
         <NuxtLink to="/play">Play yourself</NuxtLink>
       </nav>
     </header>
