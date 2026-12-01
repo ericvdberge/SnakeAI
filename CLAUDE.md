@@ -4,37 +4,42 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-SnakeAI is a neural network + reinforcement learning project: a snake game that an AI will learn to play. It is a Nuxt 3 (Vue 3, TypeScript) app with Vuetify, and the neural network is written from scratch (mathjs is a helper, not an ML library). Its terminology (dense layer, `forward`/`backward`, `dinputs`/`dweights`/`dbiases`, softmax + categorical cross-entropy, SGD optimizer) follows the "Neural Networks from Scratch" style.
+SnakeAI: a snake game plus a from-scratch neural network that learns to play it with reinforcement learning (Double DQN). It also has an animated 3D dashboard that shows the network training live. Nuxt 4 SPA (`ssr: false`), TypeScript, three.js. There's no ML library: the network, backprop and Adam are hand-written.
 
 ## Commands
 
-Use **yarn** (`yarn.lock` is the lockfile that works; `npm ci` fails on a peer-dependency conflict). The pinned deps declare old Node engines, so on modern Node install with:
-
 ```bash
-yarn install --frozen-lockfile --ignore-engines
+npm install                 # also runs `nuxt prepare` (generates .nuxt/, needed by tests and typecheck)
+npm run dev                 # dev server
+npm run build && node .output/server/index.mjs   # production build + serve
+npm test                    # vitest (plain Node, no Nuxt runtime)
+npx vitest run tests/network.test.ts             # one file
+npx vitest run -t "gradient check"               # tests by name
+npm run typecheck           # nuxt typecheck (vue-tsc)
 ```
 
-- `yarn dev`: dev server (`nuxt dev`)
-- `yarn build` / `yarn generate` / `yarn preview`: production build and static output
-- `yarn test`: run all tests once (`vitest --run --reporter verbose --globals`)
-- Single file: `npx vitest --run --globals tests/math.test.ts`
-- Single test by name: `npx vitest --run --globals -t "dot product"`
+There is no linter configured.
 
-There is no linter configured. `tsconfig.json` extends `.nuxt/tsconfig.json`, which `nuxt prepare` creates (it runs on postinstall).
+## Conventions
 
-Known state: the `relu` and `softmax` tests currently fail because the tests pass 1-D vectors while `reluActivation`/`softmaxActivation` now take batches (`number[][]`). `relu.forward` also discards its `map` result, so it returns its input unchanged.
+- **No classes.** Everything is a composable function (`useX`) that closes over its state and returns a plain object; expose mutable counters with getters (see `useDQNAgent`). The user explicitly asked for this.
+- Composables in `layers/*/app/composables/` are auto-imported by Nuxt, but the framework-free ones (`useSnakeGame`, `useSnakeEnvironment`, `useNeuralNetwork`, `useDQNAgent`, `useTrainer`, `useTrainingWorker`) must not use Vue/Nuxt APIs: they run inside the Web Worker and in tests, which import them by relative path.
 
 ## Architecture
 
-- **SPA only**: `ssr: false` in `nuxt.config.ts`. Everything under `composables/**` is auto-imported (`imports.dirs`), so pages and composables call `useGame`, `useSnake`, `useNeuralNetwork` and others without imports. Tests run outside Nuxt and must import them explicitly with relative paths.
-- **`composables/contracts.ts`** holds all shared interfaces (`INeuralNetwork`, `ILayer`, `ILayerState`, `IActivationFunction`, `ISnake`, `IGame` and others).
-- **Composable pattern**: each composable keeps **module-level singleton state** (e.g. `let snake`, `const game`) and returns functions. Game modules share state through Nuxt `useState` keys: `'playGround'` (the canvas 2D context), `'game'`, `'snake'`, `'apple'` and `'sensor'`. Initialization order matters: `useGame(canvas)` must run first because it registers `playGround` and `game`, which `useSnake`/`useApple`/`useSensor` read in their `setup()`.
+Nuxt 4 auto-registers both layers in `layers/`; the root `app/` only wires them together.
 
-### Game (`composables/Game/`, `pages/index.vue`)
-`useGame.play(callback)` is a recursive `setTimeout` loop at `framesPerSecond`. On each tick, `pages/index.vue` updates and draws the sensor, draws the snake and apple, moves the snake, handles apple eating (score), and resets on game over (only wall collision is checked). Movement is on a 10px grid in a 400px canvas. `composables/AI/sensor.ts` computes and draws the four diagonal "sensor" rays from the snake head (shown in developer mode); they are intended as network inputs but are not wired in yet.
+- **`layers/snake`**: `useSnakeGame` (grid logic, state in `game.state`), `useSnakeEnvironment` (RL wrapper: 11 binary features, 3 relative actions, rewards +10 food / −10 death / ±0.1 distance shaping), `usePlayableSnake` + `pages/play.vue` (human play), `SnakeBoard.vue` (canvas renderer of a `SnakeView`).
+- **`layers/neural`**: knows nothing about snake. An environment is anything matching the `Environment` interface in `useTrainer.ts`.
+  - `useNeuralNetwork(inputSize).dense(n, act)…build()`: builder → network with `forward`/`backward`/`update` (Adam)/`train(inputs, lossGradient)`/`predict`/`clone`. Batches are `number[][]`, weights `[neuron][input]`.
+  - `useDQNAgent(network, options)`: epsilon-greedy, array replay memory, target network clone, Double DQN with Huber gradient passed to `network.train`.
+  - `useTrainer(env, agent)`: episode loop and per-episode stats.
+  - `useTrainingWorker(self, envFactory)` runs in the worker: builds network + agent from a `TrainingSetup`, steps at `stepsPerTick`, and posts a `TrainingFrame` (weights flattened to Float32Array, activations, game view, finished episodes) every ~50 ms. `useTraining(createWorker, setup)` is the main-thread side: reactive frame/episodes, plus weight snapshots every 1.5 s for the replay timeline.
+  - Visuals: `useNetworkScene` (three.js: instanced neurons, additive line connections coloured by weight and flashing on weight deltas, particle stream hopping along strong connections, layer rings, bloom, orbit/fly-through camera) wrapped by `NetworkScene.vue`; `MetricChart.vue` and `WeightHeatmap.vue` are canvas 2D.
+- **Root `app/`**: `workers/snakeTraining.worker.ts` is the only place the layers meet (`useTrainingWorker(self, cfg => useSnakeEnvironment(cfg))`). `composables/useSnakeTraining.ts` creates that worker via `new Worker(new URL(...), { type: 'module' })`. `pages/index.vue` is the dashboard (3D stage, speed/train/demo controls, replay scrubber, charts, network builder that calls `reset()` with new hidden layers).
 
-### Neural network (`composables/AI/`, `pages/debug.vue`)
-- `useNeuralNetwork({ structure }, X)` builds one dense layer per entry in `structure` with random weights/biases in [-1, 1] and runs a forward pass at init, storing `layers` (with `forward`/`backward`) and `layerStates` (inputs/weights/biases/outputs, used for display). Weights are shaped `[neurons][inputs]`. Data is batched: `number[][]`, one row per sample.
-- `activationFunction.ts`: relu, step, sigmoid and softmax, each a factory returning `{ forward, backward }` (with closure state).
-- `categoricalCrossEntropy.ts` (loss, clipped to 1e-7), `accuracy.ts` (argmax vs. sparse labels), `optimizer.ts` (`useSGDOptimizer`, which returns a **new** layer built through `createLayer` rather than mutating the old one), and `math.ts` (hand-written `multiply`/`dot`/`eye`).
-- `/debug` page: loads the toy dataset `public/X.json` (2-D points) and `public/y.json` (sparse class labels), trains a single 3-neuron dense layer + softmax for 5000 epochs, and plots loss and accuracy with Plotly (imported dynamically). This is a work-in-progress testbed for backpropagation; the game does not use the network yet.
+## Gotchas
+
+- Tests need `.nuxt/` to exist (vitest reads the generated tsconfig). Run `npx nuxt prepare` if tests fail with `Tsconfig not found`.
+- `tests/dqn.test.ts` has an integration test that trains snake for 150 episodes (~10 s); it's seeded, so it's deterministic.
+- Headless Chromium renders the 3D scene with SwiftShader; for screenshots launch with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.
