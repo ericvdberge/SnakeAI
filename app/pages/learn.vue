@@ -121,7 +121,7 @@ const SPEEDS = [0.5, 1, 2, 4]
           <h2 class="panel-title">Best run · episode {{ run.episode }}</h2>
           <span class="score">score <strong>{{ view?.score ?? 0 }}</strong> / {{ run.score }}</span>
         </div>
-        <SnakeBoard :view="view" />
+        <SnakeBoard :view="view" sensors />
         <p class="reward" :class="{ good: (step?.reward ?? 0) > 0, bad: (step?.reward ?? 0) < 0 }">
           <template v-if="atEnd">Game over · {{ view?.deathCause }}</template>
           <template v-else>Move {{ replay.index.value + 1 }}: {{ run.actionLabels[step!.action] }} → {{ lastReward }}</template>

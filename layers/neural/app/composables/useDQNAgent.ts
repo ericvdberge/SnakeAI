@@ -1,32 +1,42 @@
-import { useRandom, type Network } from './useNeuralNetwork'
+import { bestAction, useEpsilonGreedy } from './useEpsilonGreedy'
+import { useMeanSquaredError } from './useMeanSquaredError'
+import type { Network } from './useNeuralNetwork'
+import { useRandom } from './useRandom'
+import { useReplayMemory, type Transition } from './useReplayMemory'
 
 /**
- * Deep Q-learning: teach a network to predict, for a game state, how much future reward each action
- * will bring (its "Q-value"). The agent then simply picks the action with the highest Q-value.
+ * The agent: the player that decides the moves and learns from what happens (Deep Q-learning).
  *
- * Where do the training targets come from? From experience:
- *   Q(state, action)  should be  reward + gamma × best Q-value of the next state
- * i.e. "what I got right now, plus (a bit less than) the best I can expect afterwards".
+ * Its network takes what the agent sees and answers, for every possible move:
+ * "how many points will this move bring from now on?" These answers are called Q-values, e.g.
  *
- * Extra tricks that make it stable:
- *  - epsilon-greedy: sometimes play a random move, to explore (less and less over time),
- *  - replay memory: learn from a random mix of past moves, not just the latest one,
- *  - target network: a frozen copy of the network, synced now and then, to compute the targets,
- *  - Double DQN: the network picks the best next action, the target network scores it.
+ *   Straight 3.2   Turn right 2.1   Turn left −9.8   (turning left crashes into a wall)
+ *
+ * Every turn:
+ *   1. act()      ask the network for Q-values, pick a move (sometimes a random one, to explore)
+ *   2. remember() write down what happened in the replay memory
+ *   3. learn()    take random old moves and train the network to predict their real value:
+ *
+ *                   real value = reward + gamma × best Q-value of the next state
+ *
+ *                 "what I got right now, plus a bit less than the best I can expect afterwards".
+ *                 This is how the +10 of an apple slowly flows back to the moves that led to it.
  */
 
 export interface DQNOptions {
-  /** How much future rewards count (0 = only now, close to 1 = far future). */
+  /** gamma: how much future points count (0 = only now, close to 1 = far ahead). */
   gamma: number
+  /** How many remembered moves to learn from at once. */
   batchSize: number
+  /** How many moves the replay memory holds. */
   memorySize: number
-  /** Moves to collect before learning starts. */
+  /** How many moves to collect before learning starts. */
   warmup: number
-  /** Copy the network into the target network every N training steps. */
+  /** Update the target network every N learning steps (see below). */
   targetSyncEvery: number
+  /** Exploration: epsilon starts here, shrinks by `epsilonDecay` per game, down to `epsilonEnd`. */
   epsilonStart: number
   epsilonEnd: number
-  /** Multiplied into epsilon after every episode. */
   epsilonDecay: number
   seed?: number
 }
@@ -42,70 +52,60 @@ export const DEFAULT_DQN_OPTIONS: DQNOptions = {
   epsilonDecay: 0.985,
 }
 
-/** One remembered move. */
-export interface Transition {
-  state: number[]
-  action: number
-  reward: number
-  nextState: number[]
-  done: boolean
-}
-
-/** Index of the largest number. */
-export const argmax = (values: number[]) => values.indexOf(Math.max(...values))
-
 export function useDQNAgent(network: Network, overrides: Partial<DQNOptions> = {}) {
   const options = { ...DEFAULT_DQN_OPTIONS, ...overrides }
   const random = useRandom(options.seed)
-  const targetNetwork = network.clone()
-  const actionCount = network.sizes.at(-1)!
-  const memory: Transition[] = []
-  let epsilon = options.epsilonStart
-  let updates = 0
+  const memory = useReplayMemory(options.memorySize, random)
+  const exploration = useEpsilonGreedy({ start: options.epsilonStart, end: options.epsilonEnd, decay: options.epsilonDecay }, random)
+  const loss = useMeanSquaredError()
 
-  /** Pick a move: random with probability epsilon (when exploring), otherwise the best Q-value. */
+  // The target network is a frozen copy of the network, used to compute the "real value" targets.
+  // It's only updated every `targetSyncEvery` learning steps; otherwise the network would be
+  // chasing a target that moves every time it learns.
+  const targetNetwork = network.clone()
+  let learnSteps = 0
+
+  /** 1. Pick a move for this state. */
   function act(state: number[], explore = true) {
-    const activations = network.forward(state) // every layer's output, for the visualisation
+    const activations = network.forward(state) // every layer's outputs, used by the visualisation
     const qValues = activations.at(-1)!
-    const explored = explore && random() < epsilon
-    const action = explored ? Math.floor(random() * actionCount) : argmax(qValues)
+    const { action, explored } = exploration.choose(qValues, explore)
     return { action, qValues, activations, explored }
   }
 
-  /** Train on a random batch of remembered moves. Returns the loss. */
+  /** 3. Learn from a random handful of remembered moves. Returns the loss. */
   function learn(): number {
-    const batch = Array.from({ length: options.batchSize }, () => memory[Math.floor(random() * memory.length)]!)
+    const moves = memory.sample(options.batchSize)
 
-    const examples = batch.map(({ state, action, reward, nextState, done }) => {
-      // What should Q(state, action) have been?
-      let goal = reward
+    const examples = moves.map(({ state, action, reward, nextState, done }) => {
+      // What was this move really worth? The reward, plus (if the game went on) the discounted value
+      // of the best next move. The network picks that next move; the target network scores it
+      // (that split is called "Double DQN" and avoids being too optimistic).
+      let realValue = reward
       if (!done) {
-        const bestNextAction = argmax(network.predict(nextState))
-        goal += options.gamma * targetNetwork.predict(nextState)[bestNextAction]!
+        const nextMove = bestAction(network.predict(nextState))
+        realValue += options.gamma * targetNetwork.predict(nextState)[nextMove]!
       }
-      // Target = the network's current guess, with only the taken action moved towards the goal
-      // (by at most 1 per step, which keeps learning stable). The other actions get no error.
+
+      // The target is the network's current answer, with only the move that was made changed.
+      // The other moves didn't happen, so we have nothing to correct there (their error is 0).
+      // We move at most 1 point towards the real value per step, which keeps learning calm.
       const target = network.predict(state)
-      target[action]! += Math.max(-1, Math.min(1, goal - target[action]!))
+      target[action]! += Math.max(-1, Math.min(1, realValue - target[action]!))
       return { input: state, target }
     })
 
-    const loss = network.train(examples)
-    if (++updates % options.targetSyncEvery === 0) targetNetwork.copyFrom(network)
-    return loss
+    const averageLoss = network.train(examples, loss)
+    learnSteps++
+    if (learnSteps % options.targetSyncEvery === 0) targetNetwork.copyFrom(network)
+    return averageLoss
   }
 
-  /** Remember a move, and learn once there's enough experience. Returns the loss if it learned. */
-  function remember(transition: Transition): number | null {
-    // when memory is full, a random old move makes room for the new one
-    if (memory.length < options.memorySize) memory.push(transition)
-    else memory[Math.floor(random() * memory.length)] = transition
-    return memory.length >= Math.max(options.warmup, options.batchSize) ? learn() : null
-  }
-
-  /** Explore a little less after every game. */
-  function endEpisode() {
-    epsilon = Math.max(options.epsilonEnd, epsilon * options.epsilonDecay)
+  /** 2. Write a move down, and learn once there's enough experience. Returns the loss if it learned. */
+  function remember(move: Transition): number | null {
+    memory.remember(move)
+    const enoughExperience = memory.size >= Math.max(options.warmup, options.batchSize)
+    return enoughExperience ? learn() : null
   }
 
   return {
@@ -114,15 +114,16 @@ export function useDQNAgent(network: Network, overrides: Partial<DQNOptions> = {
     act,
     remember,
     learn,
-    endEpisode,
+    /** Call after every game: explore a little less. */
+    endEpisode: () => exploration.decay(),
     get epsilon() {
-      return epsilon
+      return exploration.epsilon
     },
     get updates() {
-      return updates
+      return learnSteps
     },
     get memorySize() {
-      return memory.length
+      return memory.size
     },
   }
 }

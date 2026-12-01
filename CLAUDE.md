@@ -22,17 +22,19 @@ There is no linter configured.
 
 ## Conventions
 
-- **No classes.** Everything is a composable function (`useX`) that closes over its state and returns a plain object; expose mutable counters with getters (see `useDQNAgent`). The user explicitly asked for this.
-- Composables in `layers/*/app/composables/` are auto-imported by Nuxt, but the framework-free ones (`useSnakeGame`, `useSnakeEnvironment`, `useNeuralNetwork`, `useDQNAgent`, `useTrainer`, `useTrainingWorker`) must not use Vue/Nuxt APIs: they run inside the Web Worker and in tests, which import them by relative path.
+- **The code is for learning.** The user is learning neural networks from this repo. Keep one concept per small composable file, explain every step in comments (in plain words, not jargon), prefer readable loops over clever code, and give each concept its own tests (numerical gradient checks for anything with a backward pass). The reading order is in README.md; keep it up to date when adding files.
+- **No classes.** Everything is a composable function (`useX`) that returns a plain object (methods refer to the object itself, e.g. `layer.weights`); expose mutable counters with getters (see `useDQNAgent`). The user explicitly asked for this.
+- Composables in `layers/*/app/composables/` are auto-imported by Nuxt, but the game, network and agent composables must not use Vue/Nuxt APIs: they run inside the Web Worker and in tests, which import them by relative path. Only `usePlayableSnake`, `useKeyInput`, `useTraining`, `useRunReplay` and `useNetworkScene` use Vue.
 
 ## Architecture
 
 Nuxt 4 auto-registers both layers in `layers/`; the root `app/` only wires them together.
 
-- **`layers/snake`**: `useSnakeGame` (grid logic, state in `game.state`), `useSnakeEnvironment` (RL wrapper: 11 binary features, 3 relative actions, rewards +10 food / −10 death / ±0.1 distance shaping), `usePlayableSnake` + `pages/play.vue` (human play), `SnakeBoard.vue` (canvas renderer of a `SnakeView`).
+- **`layers/snake`**: `useSnake` (body, heading, `turn`/`steer`/`nextHead`/`moveTo`; exports `TURN`, `turnDirection`), `useApple`, `useSnakeGame` (rules; exports `isDeadly` and the `SnakeView` type), `useSensors` (11 binary inputs read from a `SnakeView`; also `cellsAround` for drawing), `useRewards` (+10 food / −10 death / +0.1 closer / −0.15 further), `useSnakeEnvironment` (glue for the agent: `reset`, `step(move)`, `view`, labels), `useKeyInput` + `usePlayableSnake` + `pages/play.vue` (human play), `SnakeBoard.vue` (canvas renderer; `sensors` prop draws the danger cells and a line to the apple).
 - **`layers/neural`**: knows nothing about snake. An environment is anything matching the `Environment` interface in `useTrainer.ts`.
-  - `useNeuralNetwork(inputCount).dense(n, act)…build({ learningRate })`: a builder for a network with `predict`, `forward` (every layer's output), `computeGradients(examples)` (backprop, one sample at a time), `train(examples)` (plain gradient descent on mean squared error), and `clone`/`copyFrom`. Weights are `[neuron][input]`; examples are `{ input, target }`. **This file is meant for learning from:** keep it readable and commented (loops over neurons, no batch matrices or fancy optimizers) and keep the backprop steps explicit.
-  - `useDQNAgent(network, options)`: epsilon-greedy moves, an array replay memory, a target-network clone, Double DQN. It builds `{ input, target }` examples where only the taken action's Q-value moves toward `reward + γ·Q_target(next, argmax Q(next))`, clipped to ±1 per step.
+  - Network pieces, one sample at a time, weights `[neuron][input]`: `useActivationFunction` (relu/sigmoid/tanh/linear/softmax, each `forward(sums)` + `backward(outputs, dOutputs)`), `useDenseLayer` (forward; backward accumulates `weightGradients`/`biasGradients` and returns dInputs), `useMeanSquaredError` and `useCategoricalCrossEntropy` (the `Loss<Target>` interface from `useNeuralNetwork`), `useAccuracy`, `useSGDOptimizer` (applies the averaged gradients and clears them), `useRandom` (seeded).
+  - `useNeuralNetwork(inputCount).dense(n, act)…build({ learningRate, seed })`: `forward` (every layer's outputs), `predict`, `backward`, `train(examples, loss)`, `clone`/`copyFrom`.
+  - Agent pieces: `useReplayMemory`, `useEpsilonGreedy` (+ `bestAction`), and `useDQNAgent(network, options)`, which builds `{ input, target }` examples where only the taken move's Q-value moves toward `reward + γ·Q_target(next, argmax Q(next))` (clipped to ±1 per step) and trains them with squared error.
   - `useTrainer(env, agent)`: episode loop and per-episode stats. It also records every move of the current episode (view, activations, Q-values, action) and keeps the highest-scoring one as `bestRun`, with the weights and biases at its end.
   - `useTrainingWorker(self, envFactory)` runs in the worker: builds network + agent from a `TrainingSetup`, steps at `stepsPerTick`, and posts a `TrainingFrame` (weights flattened to Float32Array, activations, game view, finished episodes) every ~50 ms. `useTraining(createWorker, setup, storageKey)` is the main-thread side: reactive frame/episodes, weight snapshots every 1.5 s for the replay timeline, and `bestRun` (saved to localStorage together with its learning curve). It has no lifecycle hooks: the app creates **one shared instance** (`useSnakeTraining`), so training keeps running across pages.
   - `useRunReplay(length)`: play, pause, step, seek and speed over a recorded run.
@@ -42,5 +44,6 @@ Nuxt 4 auto-registers both layers in `layers/`; the root `app/` only wires them 
 ## Gotchas
 
 - Tests need `.nuxt/` to exist (vitest reads the generated tsconfig). Run `npx nuxt prepare` if tests fail with `Tsconfig not found`.
-- `tests/dqn.test.ts` has an integration test that trains snake for 150 episodes (~10 s); it's seeded, so it's deterministic.
+- `tests/dqn.test.ts` has an integration test that trains snake for 150 episodes (~10 s), and `tests/network.test.ts` trains on the spiral dataset in `tests/fixtures/` (~2 s). Both are seeded, so they're deterministic.
+- Vitest hides `console.log` output from passing tests; write to a file if you need numbers from an experiment.
 - Headless Chromium renders the 3D scene with SwiftShader; for screenshots launch with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`.

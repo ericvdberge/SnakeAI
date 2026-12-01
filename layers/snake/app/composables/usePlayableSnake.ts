@@ -1,17 +1,8 @@
-import { useSnakeGame, type Direction, type SnakeView } from './useSnakeGame'
+import { useKeyInput } from './useKeyInput'
+import { useSnakeGame, type SnakeView } from './useSnakeGame'
+import type { Direction } from './useSnake'
 
-const KEY_DIRECTIONS: Record<string, Direction> = {
-  arrowup: 'up',
-  arrowright: 'right',
-  arrowdown: 'down',
-  arrowleft: 'left',
-  w: 'up',
-  d: 'right',
-  s: 'down',
-  a: 'left',
-}
-
-/** Human-playable snake for the /play page: keyboard/swipe input and a fixed-rate game loop. */
+/** The game for a human player on the /play page: a game loop plus keyboard/swipe controls. */
 export function usePlayableSnake(options: { size?: number, stepsPerSecond?: number } = {}) {
   const game = useSnakeGame({ width: options.size ?? 20, height: options.size ?? 20 })
   const view = shallowRef<SnakeView>(game.view())
@@ -20,15 +11,13 @@ export function usePlayableSnake(options: { size?: number, stepsPerSecond?: numb
   const best = ref(0)
   let timer: ReturnType<typeof setTimeout> | null = null
 
+  /** The game loop: move one step, redraw, and schedule the next step until the game is over. */
   function tick() {
     game.step()
     view.value = game.view()
-    best.value = Math.max(best.value, game.state.score)
-    if (!game.state.alive) {
-      running.value = false
-      return
-    }
-    timer = setTimeout(tick, 1000 / stepsPerSecond.value)
+    best.value = Math.max(best.value, game.score)
+    if (game.alive) timer = setTimeout(tick, 1000 / stepsPerSecond.value)
+    else running.value = false
   }
 
   function pause() {
@@ -45,50 +34,20 @@ export function usePlayableSnake(options: { size?: number, stepsPerSecond?: numb
 
   function start() {
     if (running.value) return
-    if (!game.state.alive) restart()
+    if (!game.alive) restart()
     running.value = true
     timer = setTimeout(tick, 1000 / stepsPerSecond.value)
   }
 
+  /** An arrow key starts the game (or a new one) and steers. */
   function steer(direction: Direction) {
-    if (!game.state.alive) restart()
-    game.setDirection(direction)
-    if (!running.value) start()
+    if (!game.alive) restart()
+    game.snake.steer(direction)
+    start()
   }
 
-  function onKey(e: KeyboardEvent) {
-    const direction = KEY_DIRECTIONS[e.key.toLowerCase()]
-    if (direction) {
-      e.preventDefault()
-      steer(direction)
-    }
-    else if (e.key === ' ') {
-      e.preventDefault()
-      if (running.value) pause()
-      else start()
-    }
-  }
+  const { onTouchStart, onTouchEnd } = useKeyInput(steer, () => (running.value ? pause() : start()))
+  onBeforeUnmount(pause)
 
-  let touchStart: { x: number, y: number } | null = null
-  function onTouchStart(e: TouchEvent) {
-    const t = e.touches[0]
-    if (t) touchStart = { x: t.clientX, y: t.clientY }
-  }
-  function onTouchEnd(e: TouchEvent) {
-    const t = e.changedTouches[0]
-    if (!touchStart || !t) return
-    const dx = t.clientX - touchStart.x
-    const dy = t.clientY - touchStart.y
-    touchStart = null
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return
-    steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
-  }
-
-  onMounted(() => window.addEventListener('keydown', onKey))
-  onBeforeUnmount(() => {
-    pause()
-    window.removeEventListener('keydown', onKey)
-  })
-
-  return { view, running, best, stepsPerSecond, start, pause, restart, steer, onTouchStart, onTouchEnd }
+  return { view, running, best, stepsPerSecond, start, pause, restart, onTouchStart, onTouchEnd }
 }

@@ -2,6 +2,8 @@
 useHead({ title: 'Play · SnakeAI' })
 
 const { view, running, best, stepsPerSecond, start, pause, restart, onTouchStart, onTouchEnd } = usePlayableSnake()
+/** Like a developer mode: draw what the AI's sensors would see. */
+const showSensors = ref(false)
 
 const status = computed(() => {
   if (running.value) return 'Arrow keys / WASD to steer · Space to pause'
@@ -18,7 +20,7 @@ const status = computed(() => {
     </header>
 
     <div class="board" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
-      <SnakeBoard :view="view" />
+      <SnakeBoard :view="view" :sensors="showSensors" />
     </div>
 
     <div class="stats">
@@ -33,6 +35,10 @@ const status = computed(() => {
       <button v-if="!running" type="button" @click="start">Start</button>
       <button v-else type="button" @click="pause">Pause</button>
       <button type="button" class="ghost" @click="restart">Restart</button>
+      <label>
+        <input v-model="showSensors" type="checkbox">
+        Show sensors
+      </label>
       <label>
         Speed
         <input v-model.number="stepsPerSecond" type="range" min="4" max="25">

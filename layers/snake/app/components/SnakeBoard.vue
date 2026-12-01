@@ -1,11 +1,73 @@
 <script setup lang="ts">
 import type { SnakeView } from '../composables/useSnakeGame'
+import { useSensors } from '../composables/useSensors'
 
 const props = withDefaults(defineProps<{
   view: SnakeView | null
   /** Show the cell grid. */
   grid?: boolean
-}>(), { grid: true })
+  /** Draw what the sensors see: the 3 cells around the head (red = danger) and a line to the apple. */
+  sensors?: boolean
+}>(), { grid: true, sensors: false })
+
+const sensorReader = useSensors()
+
+/** The danger sensors: the three cells the snake can move into, red when moving there would kill it. */
+function drawSensors(c: CanvasRenderingContext2D, view: SnakeView, cell: number) {
+  const head = view.snake[0]
+  if (!head || !view.alive) return
+  const values = sensorReader.read(view)
+  const cells = sensorReader.cellsAround(view)
+  const around = [
+    { point: cells.ahead, danger: values[0] === 1, label: 'A' },
+    { point: cells.right, danger: values[1] === 1, label: 'R' },
+    { point: cells.left, danger: values[2] === 1, label: 'L' },
+  ]
+  c.save()
+  // line from the head to the apple (the food sensors only know its direction)
+  c.strokeStyle = 'rgba(255, 95, 245, 0.45)'
+  c.setLineDash([4, 5])
+  c.lineWidth = 1.5
+  c.beginPath()
+  c.moveTo((head.x + 0.5) * cell, (head.y + 0.5) * cell)
+  c.lineTo((view.food.x + 0.5) * cell, (view.food.y + 0.5) * cell)
+  c.stroke()
+  c.setLineDash([])
+  c.font = `600 ${Math.max(9, cell * 0.38)}px "JetBrains Mono", monospace`
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  for (const { point, danger, label } of around) {
+    const x = point.x * cell
+    const y = point.y * cell
+    const outside = point.x < 0 || point.y < 0 || point.x >= view.width || point.y >= view.height
+    if (outside) {
+      // A wall: the cell is off the board, so draw a red line on the edge of the head's cell that faces it.
+      const dx = point.x - head.x
+      const dy = point.y - head.y
+      // (moved 2px inwards, so the line isn't cut off by the edge of the canvas)
+      const edgeX = (head.x + (dx > 0 ? 1 : 0)) * cell - Math.sign(dx) * 2
+      const edgeY = (head.y + (dy > 0 ? 1 : 0)) * cell - Math.sign(dy) * 2
+      c.strokeStyle = 'rgba(255, 80, 120, 0.95)'
+      c.shadowColor = '#ff3c64'
+      c.shadowBlur = 10
+      c.lineWidth = 4
+      c.beginPath()
+      c.moveTo(edgeX, edgeY)
+      c.lineTo(edgeX + (dx === 0 ? cell : 0), edgeY + (dy === 0 ? cell : 0))
+      c.stroke()
+      c.shadowBlur = 0
+      continue
+    }
+    c.fillStyle = danger ? 'rgba(255, 60, 100, 0.35)' : 'rgba(61, 255, 197, 0.08)'
+    c.strokeStyle = danger ? 'rgba(255, 80, 120, 0.95)' : 'rgba(61, 255, 197, 0.55)'
+    c.lineWidth = 1.5
+    c.fillRect(x + 1, y + 1, cell - 2, cell - 2)
+    c.strokeRect(x + 1, y + 1, cell - 2, cell - 2)
+    c.fillStyle = danger ? '#ffb3c4' : 'rgba(61, 255, 197, 0.8)'
+    c.fillText(label, x + cell / 2, y + cell / 2)
+  }
+  c.restore()
+}
 
 const wrapper = ref<HTMLDivElement>()
 const canvas = ref<HTMLCanvasElement>()
@@ -52,6 +114,8 @@ function draw(time: number) {
       for (let y = 0; y <= view.height; y++) c.fillRect(x * cell - 1, y * cell - 1, 2, 2)
     }
   }
+
+  if (props.sensors) drawSensors(c, view, cell)
 
   // food: pulsing orb
   const pulse = 0.5 + 0.5 * Math.sin(time / 180)
