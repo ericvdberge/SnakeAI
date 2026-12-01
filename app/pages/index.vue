@@ -19,7 +19,7 @@ const stream = ref(true)
 
 // ---- Network builder: edit the hidden layers, then start a new experiment ----
 const hiddenLayers = ref([24, 16])
-const learningRate = ref(0.001)
+const learningRate = ref(0.03)
 const board = ref(15)
 
 function resizeLayer(index: number, delta: number) {
@@ -265,7 +265,7 @@ const replayLabel = computed(() => (snapshot.value ? `Episode ${fmt(snapshot.val
         </div>
         <label>Learning rate</label>
         <div class="chips">
-          <button v-for="lr in [0.0005, 0.001, 0.003]" :key="lr" type="button" class="btn" :class="{ active: learningRate === lr }" @click="learningRate = lr">
+          <button v-for="lr in [0.01, 0.03, 0.1]" :key="lr" type="button" class="btn" :class="{ active: learningRate === lr }" @click="learningRate = lr">
             {{ lr }}
           </button>
         </div>
@@ -278,7 +278,7 @@ const replayLabel = computed(() => (snapshot.value ? `Episode ${fmt(snapshot.val
         <button type="button" class="btn primary" @click="newExperiment">Build &amp; start over</button>
         <dl v-if="frame" class="config">
           <div><dt>Running network</dt><dd>{{ frame.sizes.join(' → ') }}</dd></div>
-          <div><dt>Algorithm</dt><dd>Double DQN · Adam</dd></div>
+          <div><dt>Algorithm</dt><dd>Double DQN · gradient descent</dd></div>
           <div><dt>Replay memory</dt><dd>{{ compact(frame.memorySize) }}</dd></div>
         </dl>
       </section>

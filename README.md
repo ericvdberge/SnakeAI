@@ -19,6 +19,8 @@ Nuxt 4 with two layers:
 | `layers/snake` | Game logic, the RL environment, the board renderer, the `/play` page |
 | `layers/neural` | Network builder, DQN agent, training worker, 3D visuals and charts |
 
+`useNeuralNetwork.ts` is written to be read and learned from: neurons, the forward pass, backpropagation and gradient descent, all step by step with comments.
+
 Building and training a network:
 
 ```ts
@@ -26,7 +28,7 @@ const network = useNeuralNetwork(11)
   .dense(24, 'relu')
   .dense(16, 'relu')
   .dense(3, 'linear')
-  .build({ learningRate: 0.001 })
+  .build({ learningRate: 0.03 })
 
 const trainer = useTrainer(useSnakeEnvironment(), useDQNAgent(network))
 while (true) trainer.step()

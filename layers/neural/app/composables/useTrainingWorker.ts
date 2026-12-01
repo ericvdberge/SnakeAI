@@ -40,7 +40,7 @@ export interface TrainingFrame<V = unknown> {
   memorySize: number
 }
 
-export const DEFAULT_SETUP: TrainingSetup = { hiddenLayers: [24, 16], learningRate: 0.001 }
+export const DEFAULT_SETUP: TrainingSetup = { hiddenLayers: [24, 16], learningRate: 0.03 }
 
 /**
  * Runs training inside a Web Worker. Call it from a worker entry with an environment factory:

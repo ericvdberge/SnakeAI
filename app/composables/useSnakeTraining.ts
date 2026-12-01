@@ -4,6 +4,6 @@ import type { SnakeView } from '../../layers/snake/app/composables/useSnakeGame'
 export function useSnakeTraining() {
   return useTraining<SnakeView>(
     () => new Worker(new URL('../workers/snakeTraining.worker.ts', import.meta.url), { type: 'module' }),
-    { hiddenLayers: [24, 16], learningRate: 0.001, env: { width: 15, height: 15 } },
+    { hiddenLayers: [24, 16], learningRate: 0.03, env: { width: 15, height: 15 } },
   )
 }

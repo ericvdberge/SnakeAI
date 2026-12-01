@@ -6,7 +6,7 @@ import { useSnakeEnvironment } from '../layers/snake/app/composables/useSnakeEnv
 
 describe('useDQNAgent', () => {
   it('learns a one-step bandit: action 1 pays, others do not', () => {
-    const net = useNeuralNetwork(2).dense(8).dense(3, 'linear').build({ seed: 4 })
+    const net = useNeuralNetwork(2).dense(8).dense(3, 'linear').build({ seed: 4, learningRate: 0.05 })
     const agent = useDQNAgent(net, { warmup: 32, batchSize: 32, seed: 4 })
     const random = useRandom(9)
     for (let i = 0; i < 1500; i++) {
@@ -28,7 +28,7 @@ describe('useTrainer on snake', () => {
   // Integration check: the full pipeline gets clearly better than random play.
   it('improves the average score within 150 episodes', { timeout: 120_000 }, () => {
     const env = useSnakeEnvironment({ width: 10, height: 10, random: useRandom(2) })
-    const net = useNeuralNetwork(11).dense(24).dense(16).dense(3, 'linear').build({ seed: 2 })
+    const net = useNeuralNetwork(11).dense(24).dense(16).dense(3, 'linear').build({ seed: 2, learningRate: 0.03 })
     const trainer = useTrainer(env, useDQNAgent(net, { seed: 2, epsilonDecay: 0.97 }))
     const scores: number[] = []
     while (trainer.episode < 150) {
@@ -36,6 +36,6 @@ describe('useTrainer on snake', () => {
       if (stats) scores.push(stats.score)
     }
     const late = scores.slice(-30)
-    expect(late.reduce((a, b) => a + b, 0) / late.length).toBeGreaterThan(3)
+    expect(late.reduce((a, b) => a + b, 0) / late.length).toBeGreaterThan(5)
   })
 })

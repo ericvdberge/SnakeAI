@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-SnakeAI: a snake game plus a from-scratch neural network that learns to play it with reinforcement learning (Double DQN). It also has an animated 3D dashboard that shows the network training live. Nuxt 4 SPA (`ssr: false`), TypeScript, three.js. There's no ML library: the network, backprop and Adam are hand-written.
+SnakeAI: a snake game plus a from-scratch neural network that learns to play it with reinforcement learning (Double DQN). It also has an animated 3D dashboard that shows the network training live. Nuxt 4 SPA (`ssr: false`), TypeScript, three.js. There's no ML library: the network, backprop and gradient descent are hand-written.
 
 ## Commands
 
@@ -31,8 +31,8 @@ Nuxt 4 auto-registers both layers in `layers/`; the root `app/` only wires them 
 
 - **`layers/snake`**: `useSnakeGame` (grid logic, state in `game.state`), `useSnakeEnvironment` (RL wrapper: 11 binary features, 3 relative actions, rewards +10 food / −10 death / ±0.1 distance shaping), `usePlayableSnake` + `pages/play.vue` (human play), `SnakeBoard.vue` (canvas renderer of a `SnakeView`).
 - **`layers/neural`**: knows nothing about snake. An environment is anything matching the `Environment` interface in `useTrainer.ts`.
-  - `useNeuralNetwork(inputSize).dense(n, act)…build()`: builder → network with `forward`/`backward`/`update` (Adam)/`train(inputs, lossGradient)`/`predict`/`clone`. Batches are `number[][]`, weights `[neuron][input]`.
-  - `useDQNAgent(network, options)`: epsilon-greedy, array replay memory, target network clone, Double DQN with Huber gradient passed to `network.train`.
+  - `useNeuralNetwork(inputCount).dense(n, act)…build({ learningRate })`: a builder for a network with `predict`, `forward` (every layer's output), `computeGradients(examples)` (backprop, one sample at a time), `train(examples)` (plain gradient descent on mean squared error), and `clone`/`copyFrom`. Weights are `[neuron][input]`; examples are `{ input, target }`. **This file is meant for learning from:** keep it readable and commented (loops over neurons, no batch matrices or fancy optimizers) and keep the backprop steps explicit.
+  - `useDQNAgent(network, options)`: epsilon-greedy moves, an array replay memory, a target-network clone, Double DQN. It builds `{ input, target }` examples where only the taken action's Q-value moves toward `reward + γ·Q_target(next, argmax Q(next))`, clipped to ±1 per step.
   - `useTrainer(env, agent)`: episode loop and per-episode stats.
   - `useTrainingWorker(self, envFactory)` runs in the worker: builds network + agent from a `TrainingSetup`, steps at `stepsPerTick`, and posts a `TrainingFrame` (weights flattened to Float32Array, activations, game view, finished episodes) every ~50 ms. `useTraining(createWorker, setup)` is the main-thread side: reactive frame/episodes, plus weight snapshots every 1.5 s for the replay timeline.
   - Visuals: `useNetworkScene` (three.js: instanced neurons, additive line connections coloured by weight and flashing on weight deltas, particle stream hopping along strong connections, layer rings, bloom, orbit/fly-through camera) wrapped by `NetworkScene.vue`; `MetricChart.vue` and `WeightHeatmap.vue` are canvas 2D.
